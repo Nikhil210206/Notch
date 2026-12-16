@@ -2,7 +2,8 @@
 //
 // Shows a soft orange glow around the screen and a black notch at the top while
 // an AI agent is controlling the mouse or keyboard. On a MacBook with a camera
-// notch, the overlay grows out of the real notch.
+// notch, the overlay stretches sideways out of the real notch, at its height,
+// so it covers only menu bar space.
 //
 // How it knows: agents drive the computer with synthetic events (CGEventPost).
 // Every event carries the process that posted it; events from the keyboard and
@@ -279,7 +280,6 @@ final class OverlayModel: ObservableObject {
 struct HardwareNotch {
     var width: CGFloat
     var height: CGFloat
-    var wing: CGFloat = 38
 
     static func of(_ screen: NSScreen) -> HardwareNotch? {
         guard screen.safeAreaInsets.top > 0,
@@ -371,7 +371,16 @@ struct NotchView: View {
     private let dim = Color.white.opacity(0.4)
 
     var body: some View {
-        if let hardware = hardware { tall(hardware) } else { flat }
+        if let hardware = hardware { wide(hardware) } else { flat }
+    }
+
+    /// How far the overlay reaches out on each side of the camera notch: enough for the label,
+    /// and never narrower than the action and timer on the right need.
+    static func wing(for label: String) -> CGFloat {
+        let font = NSFont.systemFont(ofSize: 12, weight: .medium)
+        let text = (label as NSString).size(withAttributes: [.font: font]).width
+        // waveform (16) + gap (8) + label + room beside the camera (12)
+        return min(max(ceil(text) + 36, 190), 320)
     }
 
     /// Screens without a camera notch: one row, as on Windows.
@@ -387,37 +396,49 @@ struct NotchView: View {
         .padding(.bottom, 2)
         .frame(height: 32)
         .padding(.horizontal, 12)
-        .background(NotchShape(flare: 12, radius: 13).fill(Color(white: 0.043)))
+        .background(Color(white: 0.043))
+        .clipShape(NotchShape(flare: 12, radius: 13))
         .fixedSize()
     }
 
-    /// MacBooks with a camera notch: the overlay grows out of the real notch.
-    /// The waveform and timer sit beside the camera; the words sit below it.
-    private func tall(_ hw: HardwareNotch) -> some View {
-        VStack(spacing: 3) {
-            HStack(spacing: 0) {
-                Waveform(color: model.accent, running: model.visible).frame(width: hw.wing)
-                Color.clear.frame(width: hw.width, height: 1)
-                Text(model.time).font(.system(size: 11).monospacedDigit()).foregroundColor(dim).frame(width: hw.wing)
+    /// MacBooks with a camera notch: the overlay stretches sideways out of the real notch and
+    /// keeps its height, so it only covers menu bar space and never the screen below.
+    /// The waveform and words sit left of the camera; the action and timer sit right of it.
+    private func wide(_ hw: HardwareNotch) -> some View {
+        let wing = NotchView.wing(for: model.label)
+        return HStack(spacing: 0) {
+            HStack(spacing: 8) {
+                Waveform(color: model.accent, running: model.visible)
+                Text(model.label).font(.system(size: 12, weight: .medium)).foregroundColor(white).lineLimit(1)
             }
-            .frame(height: hw.height)
-            Text(model.label).font(.system(size: 12, weight: .medium)).foregroundColor(white)
-            action.padding(.bottom, 10)
+            .padding(.trailing, 12)
+            .frame(width: wing, alignment: .trailing)
+            Color.clear.frame(width: hw.width, height: 1)
+            HStack(spacing: 8) {
+                action
+                Spacer(minLength: 0)
+                Text(model.time).font(.system(size: 12).monospacedDigit()).foregroundColor(dim)
+            }
+            .padding(.leading, 12)
+            .frame(width: wing, alignment: .leading)
         }
-        .padding(.horizontal, 8)
-        .frame(minWidth: hw.width + 2 * hw.wing)
+        .padding(.horizontal, 14)
+        .frame(height: hw.height)
         .padding(.horizontal, 12)
-        .background(NotchShape(flare: 12, radius: 18).fill(Color.black))
+        .background(Color.black)
+        .clipShape(NotchShape(flare: 12, radius: 10))
         .fixedSize()
     }
 
+    /// The current action. It changes in place without a cross-fade, so two actions
+    /// never show on top of each other.
     private var action: some View {
         Text(model.action)
             .font(.system(size: 12))
             .foregroundColor(model.accent)
             .lineLimit(1)
-            .id(model.action)
-            .transition(.opacity)
+            .truncationMode(.tail)
+            .transaction { $0.animation = nil }
     }
 }
 
@@ -554,8 +575,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         if let screen = window?.screen ?? NSScreen.screens.first {
             let mouse = NSEvent.mouseLocation
-            let height = (hardware?.height ?? 0) + (hardware == nil ? 56 : 84)
-            let near = abs(mouse.x - screen.frame.midX) < 260 && mouse.y > screen.frame.maxY - height
+            // The area the notch covers, plus a margin: the pointer there fades the notch.
+            let halfWidth = hardware.map { $0.width / 2 + NotchView.wing(for: model.label) + 40 } ?? 260
+            let height = (hardware?.height ?? 32) + 24
+            let near = abs(mouse.x - screen.frame.midX) < halfWidth && mouse.y > screen.frame.maxY - height
             if near != model.dimmed { model.dimmed = near }
         }
         if ticks % 20 == 0 { window?.orderFrontRegardless() }

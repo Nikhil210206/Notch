@@ -58,12 +58,12 @@ It works with **any agent**, including Claude computer use, ChatGPT agents, Gemi
 2. The first time, open it from **System Settings › Privacy & Security › Open Anyway**. The app isn't notarized yet.
 3. Allow **Input Monitoring** when asked, then turn on **Open at Login** from the menu bar icon.
 
-## On a MacBook, it grows out of the real notch
+## On a MacBook, it stretches out of the real notch
 
-On MacBooks with a camera notch, Notch extends the notch itself: the waveform and timer sit on either side of the camera and the words appear just below it. On every other screen it draws its own notch.
+On MacBooks with a camera notch, Notch extends the notch itself, sideways and at the notch's own height, so it stays inside the menu bar and never covers your screen. The waveform and words sit to the left of the camera; the action and timer sit to the right. On every other screen it draws its own notch.
 
 <p align="center">
-  <img src="docs/assets/notch-variants.png" alt="Left: the notch on Windows, reading AI is using your computer, Pressing Ctrl+S, 0:24. Right: on a MacBook the camera notch grows to show the waveform and timer beside the camera and the words below it." width="100%">
+  <img src="docs/assets/notch-variants.png" alt="Top: the notch on Windows, reading AI is using your computer, Pressing Ctrl+S, 0:24. Bottom: on a MacBook the camera notch stretches sideways inside the menu bar, with AI is using your computer to the left of the camera and Typing, 42 characters, 0:42 to the right." width="100%">
 </p>
 
 ## How it works

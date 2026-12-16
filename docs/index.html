@@ -47,7 +47,7 @@
   nav .links a:hover { color: #fff; }
 
   /* ---------- hero ---------- */
-  .hero { display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr) minmax(320px, 400px); gap: 6px; height: max(660px, min(100vh, 980px)); padding: 6px; }
+  .hero { display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr) minmax(440px, 470px); gap: 6px; height: max(660px, min(100vh, 980px)); padding: 6px; }
   .intro { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 40px 64px 64px; }
   .appicon { width: 66px; height: 66px; margin-bottom: 34px; filter: drop-shadow(0 10px 24px rgba(255,159,69,.18)); }
   h1 { font-size: clamp(42px, 3.6vw, 60px); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; margin: 0 0 30px; }
@@ -112,26 +112,31 @@
   .act.fade { opacity: 0; }
   .tm { color: rgba(255,255,255,.42); font-weight: 400; font-variant-numeric: tabular-nums; }
 
-  /* the MacBook panel: the real notch grows */
+  /* the MacBook panel: the camera notch stretches sideways, staying in the menu bar */
   .side { background: radial-gradient(90% 50% at 50% 30%, #1a1a1a 0%, rgba(26,26,26,0) 70%), #0d0d0d; box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; justify-content: center; }
-  .mb { margin: 0 22px; border-radius: 22px 22px 0 0; background: #000; padding: 12px 12px 0; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 40px 80px -30px rgba(0,0,0,.8); -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
-  .ms { position: relative; height: 300px; border-radius: 12px 12px 0 0; overflow: hidden; background: radial-gradient(80% 70% at 50% 100%, #1c1c1c, #101010); }
-  .ms .bar { position: absolute; inset: 0 0 auto; height: 26px; background: #262626; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; font: 600 11px/1 var(--ui); color: #d4d4d2; }
+  .mb { margin: 0 14px; border-radius: 20px 20px 0 0; background: #000; padding: 10px 10px 0; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 40px 80px -30px rgba(0,0,0,.8); -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+  .ms { position: relative; height: 300px; border-radius: 11px 11px 0 0; overflow: hidden; background: radial-gradient(80% 70% at 50% 100%, #1c1c1c, #101010); }
+  .ms .bar { position: absolute; inset: 0 0 auto; margin: 0; border-radius: 0; height: 26px; background: #262626; display: flex; align-items: center; justify-content: space-between; padding: 0 9px; font: 600 10px/1 var(--ui); color: #d4d4d2; }
   .ms .bar span:last-child { font-weight: 500; }
+  .ms .bar svg { width: 11px; height: 11px; display: block; }
+  .ms .bar > * { transition: opacity .3s; }
+  .side.on .ms .bar > * { opacity: 0; }
   .ms .w { position: absolute; border-radius: 8px; background: #1b1b1b; box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 10px 24px rgba(0,0,0,.4); }
-  .cam { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 104px; height: 26px; background: #000; border-radius: 0 0 10px 10px; z-index: 6; }
-  .grow { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; width: 104px; height: 26px; transition: width .55s cubic-bezier(.2,.9,.25,1), height .55s cubic-bezier(.2,.9,.25,1); }
-  .grow .shape { position: absolute; inset: 0; background: #000; border-radius: 0 0 18px 18px; }
-  .grow::before, .grow::after { content: ""; position: absolute; top: 0; width: 10px; height: 10px; opacity: 0; transition: opacity .3s; }
-  .grow::before { left: -10px; background: radial-gradient(circle at 0 100%, transparent 9.5px, #000 10px); }
-  .grow::after { right: -10px; background: radial-gradient(circle at 100% 100%, transparent 9.5px, #000 10px); }
-  .grow .top { position: absolute; inset: 0 0 auto; height: 26px; display: flex; align-items: center; justify-content: space-between; padding: 0 11px; opacity: 0; transition: opacity .3s; }
-  .grow .words { position: absolute; inset: 30px 0 auto; text-align: center; font: 500 11px/1.4 var(--ui); color: #fafafa; opacity: 0; transition: opacity .3s .15s; white-space: nowrap; }
-  .grow .words .act { display: block; font-size: 10.5px; }
-  .grow .tm { font: 400 10px/1 var(--ui); }
+  .cam { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 26px; background: #000; border-radius: 0 0 8px 8px; z-index: 6; }
+  .grow { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; width: 64px; height: 26px; background: #000; border-radius: 0 0 8px 8px; transition: width .55s cubic-bezier(.2,.9,.25,1); }
+  .grow::before, .grow::after { content: ""; position: absolute; top: 0; width: 8px; height: 8px; opacity: 0; transition: opacity .3s; }
+  .grow::before { left: -8px; background: radial-gradient(circle at 0 100%, transparent 7.6px, #000 8px); }
+  .grow::after { right: -8px; background: radial-gradient(circle at 100% 100%, transparent 7.6px, #000 8px); }
+  .grow .in { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; opacity: 0; transition: opacity .3s .1s; font: 500 10px/1.35 var(--ui); white-space: nowrap; }
+  .grow .gl, .grow .gr { width: 153px; flex: none; display: flex; align-items: center; gap: 5px; }
+  .grow .gl { justify-content: flex-end; padding-right: 8px; color: #fafafa; }
+  .grow .gr { padding-left: 8px; }
+  .grow .gr .act { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+  .grow .gr .tm { margin-left: auto; font: 400 10px/1 var(--ui); }
+  .grow .wave { height: 10px; } .grow .wave i { width: 2px; }
   .ms .topglow { position: absolute; inset: 0 0 auto; height: 46px; z-index: 4; opacity: 0; transition: opacity .45s; background: linear-gradient(to bottom, rgba(255,159,69,.65), rgba(255,159,69,.34) 14%, rgba(255,159,69,.12) 40%, transparent); }
-  .side.on .grow { width: 172px; height: 70px; }
-  .side.on .grow::before, .side.on .grow::after, .side.on .grow .top, .side.on .grow .words, .side.on .topglow { opacity: 1; }
+  .side.on .grow { width: 390px; }
+  .side.on .grow::before, .side.on .grow::after, .side.on .grow .in, .side.on .topglow { opacity: 1; }
   .side .cap { position: absolute; left: 30px; right: 30px; bottom: 30px; margin: 0; font-size: 15px; line-height: 1.45; color: var(--gray); }
   .side .cap b { display: block; color: var(--text); font-weight: 600; }
 
@@ -317,19 +322,18 @@
   <div class="panel side" id="side">
     <div class="mb">
       <div class="ms">
-        <div class="bar"><span>Finder &nbsp; File &nbsp; Edit</span><span>Wed 10:42</span></div>
-        <div class="w" style="left:16px;top:70px;width:150px;height:190px"></div>
-        <div class="w" style="left:180px;top:110px;width:140px;height:170px"></div>
+        <div class="bar"><svg aria-hidden="true"><use href="#i-apple"/></svg><span>10:42</span></div>
+        <div class="w" style="left:24px;top:72px;width:190px;height:190px"></div>
+        <div class="w" style="left:230px;top:112px;width:170px;height:170px"></div>
         <div class="topglow"></div>
-        <div class="grow">
-          <div class="shape"></div>
-          <div class="top"><span class="wave"><i></i><i></i><i></i><i></i></span><span class="tm" data-time>0:00</span></div>
-          <div class="words">AI is using your computer<span class="act" data-act>Thinking&hellip;</span></div>
-        </div>
+        <div class="grow"><div class="in">
+          <span class="gl"><span class="wave"><i></i><i></i><i></i><i></i></span>AI is using your computer</span>
+          <span class="gr"><span class="act" data-act>Thinking&hellip;</span><span class="tm" data-time>0:00</span></span>
+        </div></div>
         <div class="cam"></div>
       </div>
     </div>
-    <p class="cap"><b>On a MacBook,</b>it grows out of the real camera notch.</p>
+    <p class="cap"><b>On a MacBook,</b>it stretches out of the camera notch and stays in the menu bar.</p>
   </div>
 </header>
 
