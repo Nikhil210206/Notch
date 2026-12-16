@@ -7,257 +7,365 @@
 <meta name="description" content="Notch adds a soft glow around your screen and a small notch at the top whenever an AI agent takes over your mouse or keyboard. Free and open source for Windows and macOS.">
 <meta property="og:title" content="Notch: see when AI is using your computer">
 <meta property="og:description" content="A soft glow and a small notch whenever an AI agent takes over your mouse or keyboard. Free and open source.">
-<meta name="theme-color" content="#0a0a0a">
+<meta name="theme-color" content="#0E0E0E">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&family=JetBrains+Mono:wght@400;500&display=swap" rel="stylesheet">
+<link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect x='4' y='4' width='56' height='56' rx='14' fill='%23161618'/%3E%3Crect x='14' y='14' width='36' height='36' rx='6' fill='none' stroke='%23FF9F45' stroke-width='3'/%3E%3Crect x='24' y='10' width='16' height='9' rx='3' fill='%23161618'/%3E%3C/svg%3E">
 <style>
+  /* ---------- tokens (Modern theme: Ink ground, colour only from the product) ---------- */
   :root {
-    --bg: #0a0a0a; --raise: #141414; --raise-2: #1c1c1c; --line: rgba(255,255,255,.08);
-    --text: #f5f5f4; --gray: #8a8a88; --dim: #5a5a58;
+    --ink: #0E0E0E; --tile: #191B18; --ink-text: #ECECEA;
+    --paper: #F1EFEB; --paper-text: #1A1A1A;
     --accent: #FF9F45; --notch: #0b0b0c;
-    --sans: "Inter", "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", -apple-system, system-ui, sans-serif;
-    --mono: "JetBrains Mono", "SF Mono", "Cascadia Code", ui-monospace, Consolas, monospace;
+    --ease-house: cubic-bezier(.23,1,.32,1); --ease-quart: cubic-bezier(.165,.84,.44,1); --ease-ios: cubic-bezier(.32,.72,0,1);
+    --ease-mask: cubic-bezier(.65,0,.35,1); --ease-drama: cubic-bezier(.76,0,.24,1); --ease-quad: cubic-bezier(.455,.03,.515,.955);
+    --sans: "Geist", "SF Pro Text", "Segoe UI", system-ui, sans-serif;
+    --mono: "Geist Mono", "SF Mono", "Cascadia Code", ui-monospace, monospace;
     --ui: "Segoe UI Variable Text", "Segoe UI", -apple-system, system-ui, sans-serif;
+    --gut: clamp(16px, 3vw, 40px);
   }
-  * { box-sizing: border-box; }
-  html { scroll-behavior: smooth; background: var(--bg); }
-  body { margin: 0; color: var(--text); font-family: var(--sans); font-size: 16px; line-height: 1.55; -webkit-font-smoothing: antialiased; }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--ink); }
+  html.lenis, html.lenis body { height: auto; }
+  .lenis.lenis-smooth { scroll-behavior: auto !important; }
+  body { color: var(--ink-text); font: 400 16px/1.5 var(--sans); -webkit-font-smoothing: antialiased; }
   a { color: inherit; text-decoration: none; }
-  .wrap { width: min(1780px, 100% - 140px); margin: 0 auto; }
-  @media (max-width: 900px) { .wrap { width: calc(100% - 40px); } }
+  button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+  ol { list-style: none; }
+  .ink { background: var(--ink); color: var(--ink-text); --fg: var(--ink-text); --bg: var(--ink); --raise: var(--tile); --line: rgba(236,236,234,.14); }
+  .paper { background: var(--paper); color: var(--paper-text); --fg: var(--paper-text); --bg: var(--paper); --raise: #fff; --line: rgba(26,26,26,.14); }
+  .gut { padding-inline: var(--gut); }
+  .mu { opacity: .55; }
+  .label { font: 400 12px/1.5 var(--mono); text-transform: uppercase; letter-spacing: .02em; }
+  .h2 { font: 500 clamp(30px, 3.2vw, 46px)/1.06 var(--sans); letter-spacing: -.03em; }
 
-  /* buttons */
-  .pill { display: inline-flex; align-items: center; gap: 8px; height: 46px; padding: 0 22px; border-radius: 999px; font-size: 19px; font-weight: 500; letter-spacing: -.01em; transition: background .15s, transform .15s; white-space: nowrap; }
-  .pill svg { width: 18px; height: 18px; flex: none; }
-  .pill.light { background: #f5f5f4; color: #0a0a0a; }
-  .pill.light:hover { background: #fff; transform: translateY(-1px); }
-  .pill.dark { background: #1e1e1e; color: #b9b9b7; }
-  .pill.dark:hover { background: #262626; color: var(--text); }
-  .pill.sm { height: 34px; padding: 0 16px; font-size: 14px; }
+  /* ---------- motion primitives ---------- */
+  /* odometer: each letter rolls up through a short glyph column */
+  .odo { display: inline-flex; white-space: pre; }
+  .odo .s { display: inline-block; height: 1em; line-height: 1em; overflow: hidden; vertical-align: -.12em; }
+  .odo .c { position: relative; display: block; transition: transform 520ms var(--ease-house); }
+  .odo .c span { display: block; height: 1em; }
+  /* only the real letter sets the slot width; the rolling glyphs hang centred below it */
+  .odo .c span + span { position: absolute; left: 50%; transform: translateX(-50%); }
+  .odo .c span:nth-child(2) { top: 1em; } .odo .c span:nth-child(3) { top: 2em; } .odo .c span:nth-child(4) { top: 3em; }
+  .odo .c span:nth-child(5) { top: 4em; } .odo .c span:nth-child(6) { top: 5em; }
+  .odo-host:hover .odo .c, .odo-host:focus-visible .odo .c { transform: translateY(-5em); }
+  /* line mask reveal */
+  .lines .ln { display: block; overflow: hidden; padding-bottom: .06em; }
+  .lines .ln > span { display: block; transform: translateY(105%); transition: transform .95s var(--ease-mask); }
+  .lines .ln:nth-child(2) > span { transition-delay: .09s; }
+  .lines.in .ln > span, body.ready .hero .lines .ln > span { transform: none; }
+  .hero .lines .ln:nth-child(2) > span { transition-delay: .18s; }
+  /* fade up */
+  .rv { opacity: 0; transform: translateY(18px); transition: opacity .8s var(--ease-quart), transform .8s var(--ease-quart); }
+  .rv.in { opacity: 1; transform: none; }
+  /* underline drawn left to right */
+  .ul { background: linear-gradient(currentColor, currentColor) 0 100% / 0 1px no-repeat; transition: background-size .5s var(--ease-quart); }
+  .ul:hover, .ul:focus-visible { background-size: 100% 1px; }
 
-  /* nav: hidden over the hero, slides in after it */
-  nav { position: fixed; inset: 0 0 auto; z-index: 50; background: rgba(10,10,10,.8); border-bottom: 1px solid var(--line); backdrop-filter: blur(14px); transform: translateY(-100%); transition: transform .35s ease; }
+  /* ---------- buttons ---------- */
+  .btn { position: relative; display: inline-flex; align-items: center; gap: 10px; height: 46px; border-radius: 999px; font: 500 15px/1 var(--sans); letter-spacing: -.01em; white-space: nowrap; }
+  /* primary: a disc scales up behind the arrow, the arrow inverts, the label slides right (Rex) */
+  .btn.pri { background: var(--fg); color: var(--bg); padding: 0 26px 0 8px; }
+  .btn.pri .ic { position: relative; width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; flex: none; }
+  .btn.pri .ic::before { content: ""; position: absolute; inset: 0; border-radius: 50%; background: var(--bg); transform: scale(0); transition: transform .32s var(--ease-ios); }
+  .btn.pri .ic svg { position: relative; width: 16px; height: 16px; transition: color .32s var(--ease-ios); }
+  .btn.pri .t { transition: transform .32s var(--ease-ios); }
+  .btn.pri:hover .ic::before, .btn.pri:focus-visible .ic::before { transform: none; }
+  .btn.pri:hover .ic svg, .btn.pri:focus-visible .ic svg { color: var(--fg); }
+  .btn.pri:hover .t, .btn.pri:focus-visible .t { transform: translateX(9px); }
+  /* quiet: a 9% ink wash + odometer label */
+  .btn.q { background: var(--raise); color: var(--fg); padding: 0 22px; transition: background .15s var(--ease-quad); }
+  .btn.q:hover, .btn.q:focus-visible { background: color-mix(in srgb, var(--fg) 9%, var(--raise)); }
+  .btn.sm { height: 36px; font-size: 13px; }
+  .btn.pri.sm { padding: 0 20px 0 5px; }
+  .btn.pri.sm .ic { width: 26px; height: 26px; }
+  /* round / small buttons: the fill empties to a thin ring */
+  .hollow { background: var(--fg); color: var(--bg); box-shadow: inset 0 0 0 1px var(--fg); transition: background .3s var(--ease-quad), color .3s var(--ease-quad); }
+  .hollow:hover, .hollow:focus-visible { background: transparent; color: var(--fg); }
+
+  /* ---------- loader: the four bars fly up into the notch ---------- */
+  #loader { position: fixed; inset: 0; z-index: 100; background: var(--ink); display: grid; place-items: center; transition: opacity .45s var(--ease-quad); }
+  #loader .lb { display: flex; gap: 10px; align-items: center; height: 64px; transition: transform .65s var(--ease-drama); }
+  #loader .lb i { width: 9px; height: 64px; border-radius: 6px; background: var(--accent); transform: scaleY(0); transition: transform .35s var(--ease-house); }
+  #loader .lb i:nth-child(2) { transition-delay: .05s; } #loader .lb i:nth-child(3) { transition-delay: .1s; } #loader .lb i:nth-child(4) { transition-delay: .15s; }
+  #loader.l1 .lb i { transform: scaleY(.2); animation: lw .45s var(--ease-quad) .35s infinite alternate; }
+  #loader.l1 .lb i:nth-child(2) { animation-delay: .47s; } #loader.l1 .lb i:nth-child(3) { animation-delay: .59s; } #loader.l1 .lb i:nth-child(4) { animation-delay: .71s; }
+  @keyframes lw { from { transform: scaleY(.2); } to { transform: scaleY(1); } }
+  #loader .lnch { position: absolute; top: 0; left: 50%; width: 0; height: 30px; transform: translateX(-50%); background: #000; border-radius: 0 0 13px 13px; transition: width .6s var(--ease-drama); }
+  #loader .lg { position: absolute; inset: 0; box-shadow: inset 0 0 16px 0 rgba(255,159,69,.75), inset 0 0 52px 8px rgba(255,159,69,.32); opacity: 0; transition: opacity .5s var(--ease-quad); }
+  #loader.l2 .lb { transform: translateY(calc(15px - 50vh)) scale(.19); }
+  #loader.l2 .lnch { width: 210px; }
+  #loader.l2 .lg { opacity: 1; }
+  #loader.l3 { opacity: 0; }
+
+  /* ---------- page cover (rising cover, played going down and coming back) ---------- */
+  #cover { position: fixed; inset: 0; z-index: 90; visibility: hidden; }
+  #cover.live { visibility: visible; }
+  #cover > div { position: absolute; inset: 0; clip-path: inset(100% 0 0 0); transition: clip-path .6s var(--ease-drama); }
+  #cover .c1 { display: grid; place-items: center; }
+  #cover .c2 { display: flex; align-items: flex-end; padding: var(--gut); padding-bottom: clamp(28px, 5vw, 64px); }
+  #cover .c2 h3 { font: 500 clamp(56px, 9vw, 140px)/1 var(--sans); letter-spacing: -.04em; }
+  #cover.a .c1, #cover.b .c2 { clip-path: inset(0 0 0 0); }
+  #cover.out .c1, #cover.out .c2 { clip-path: inset(0 0 100% 0); }
+  .bars { display: flex; gap: 8px; align-items: center; height: 46px; }
+  .bars i { width: 7px; height: 46px; border-radius: 4px; background: var(--accent); animation: lw .45s var(--ease-quad) infinite alternate; }
+  .bars i:nth-child(2) { animation-delay: .12s; } .bars i:nth-child(3) { animation-delay: .24s; } .bars i:nth-child(4) { animation-delay: .36s; }
+
+  /* ---------- nav: hidden over the hero, slides in after it ---------- */
+  nav { position: fixed; inset: 0 0 auto; z-index: 50; display: flex; align-items: center; gap: 28px; height: 60px; background: rgba(14,14,14,.72); backdrop-filter: blur(16px) saturate(1.5); -webkit-backdrop-filter: blur(16px) saturate(1.5); box-shadow: inset 0 -1px 0 rgba(236,236,234,.1); color: var(--ink-text); transform: translateY(-100%); transition: transform .32s var(--ease-ios); --fg: var(--ink-text); --bg: var(--ink); --raise: var(--tile); }
   nav.show { transform: none; }
-  nav .wrap { display: flex; align-items: center; height: 62px; gap: 28px; }
-  .brand { display: flex; align-items: center; gap: 10px; font-weight: 600; font-size: 21px; letter-spacing: -.02em; }
-  .brand svg { width: 28px; height: 28px; }
-  nav .links { margin-left: auto; display: flex; align-items: center; gap: 26px; font-size: 14px; font-weight: 500; color: #d7d9d8; }
-  nav .links a:hover { color: #fff; }
+  nav .wm { font: 500 20px/1 var(--sans); letter-spacing: -.03em; }
+  nav .links { margin-left: auto; display: flex; align-items: center; gap: 26px; }
+  nav .links a:not(.btn) { font: 400 12px var(--mono); text-transform: uppercase; }
 
-  /* ---------- hero ---------- */
-  .hero { display: grid; grid-template-columns: minmax(360px, 460px) minmax(0, 1fr) minmax(440px, 470px); gap: 6px; height: max(660px, min(100vh, 980px)); padding: 6px; }
-  .intro { display: flex; flex-direction: column; justify-content: flex-end; padding: 0 40px 64px 64px; }
-  .appicon { width: 66px; height: 66px; margin-bottom: 34px; filter: drop-shadow(0 10px 24px rgba(255,159,69,.18)); }
-  h1 { font-size: clamp(42px, 3.6vw, 60px); line-height: 1.02; letter-spacing: -.045em; font-weight: 600; margin: 0 0 30px; }
-  h1 span { display: block; color: var(--gray); }
-  .cta { display: flex; gap: 10px; flex-wrap: wrap; }
-  .platforms { display: flex; align-items: center; gap: 16px; margin-top: 30px; color: var(--dim); font-size: 13px; }
-  .platforms svg { width: 18px; height: 18px; color: #7d817e; }
-  .platforms .sep { width: 1px; height: 14px; background: var(--line); }
-  .other { margin-top: 14px; font-size: 13px; color: var(--dim); }
-  .other a { color: var(--gray); border-bottom: 1px solid var(--line); }
-  .other a:hover { color: var(--text); }
+  /* ---------- floating menu: the card grows in place, links fade in one by one ---------- */
+  #fab { position: fixed; right: 20px; bottom: 20px; z-index: 60; width: 48px; height: 48px; border-radius: 12px; background: var(--ink); color: var(--ink-text); box-shadow: inset 0 0 0 1px rgba(236,236,234,.16); display: grid; place-items: center; }
+  #fab i { position: absolute; width: 16px; height: 1.5px; background: currentColor; transition: transform .32s var(--ease-ios); }
+  #fab i + i { transform: rotate(90deg); }
+  #fab.on i + i { transform: rotate(0deg) scaleX(0); }
+  #menu { position: fixed; right: 20px; bottom: 76px; z-index: 60; width: 300px; padding: 8px; border-radius: 14px; background: rgba(30,32,29,.9); color: var(--ink-text); backdrop-filter: blur(18px) saturate(1.5); -webkit-backdrop-filter: blur(18px) saturate(1.5); box-shadow: inset 0 0 0 1px rgba(236,236,234,.12), inset 0 .6px 0 rgba(255,255,255,.2); transform-origin: 100% 100%; transform: scale(.4); opacity: 0; visibility: hidden; transition: transform .45s var(--ease-ios), opacity .2s var(--ease-quad), visibility 0s .45s; --fg: var(--ink-text); --bg: var(--ink); --raise: rgba(236,236,234,.08); }
+  #menu.on { transform: none; opacity: 1; visibility: visible; transition: transform .45s var(--ease-ios), opacity .2s var(--ease-quad); }
+  #menu .it { display: grid; grid-template-columns: 1fr auto; align-items: center; padding: 13px 10px; border-bottom: 1px solid rgba(236,236,234,.1); font: 400 13px var(--mono); text-transform: uppercase; opacity: 0; transform: translateY(8px); transition: opacity .3s var(--ease-quad), transform .45s var(--ease-house); }
+  #menu .row { display: flex; gap: 6px; padding: 10px 2px 2px; opacity: 0; transition: opacity .3s var(--ease-quad); }
+  #menu.on .it, #menu.on .row { opacity: 1; transform: none; }
+  #menu.on .it:nth-child(1) { transition-delay: .08s; } #menu.on .it:nth-child(2) { transition-delay: .15s; }
+  #menu.on .it:nth-child(3) { transition-delay: .22s; } #menu.on .it:nth-child(4) { transition-delay: .29s; }
+  #menu.on .row { transition-delay: .36s; }
 
-  .panel { position: relative; border-radius: 14px; overflow: hidden; }
+  /* ---------- hero: the product stage, which grows into your whole screen ---------- */
+  .hero { position: relative; height: 260vh; --introW: clamp(380px, 34vw, 520px); }
+  .hero .pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  .intro { position: absolute; left: 0; bottom: 0; width: var(--introW); padding: 0 40px clamp(36px, 6vh, 64px) var(--gut); will-change: transform, opacity; }
+  .appicon { width: 58px; height: 58px; margin-bottom: 30px; display: block; }
+  h1 { font: 500 clamp(36px, 3.2vw, 48px)/1.05 var(--sans); letter-spacing: -.035em; margin-bottom: 30px; }
+  .cta { display: flex; gap: 8px; flex-wrap: wrap; }
+  .platforms { display: flex; align-items: center; gap: 12px; margin-top: 28px; }
+  .platforms svg { width: 16px; height: 16px; }
+  .platforms .sep { width: 1px; height: 12px; background: currentColor; opacity: .4; }
+  .other { margin-top: 10px; font-size: 13px; }
+  .other a { box-shadow: inset 0 -1px 0 var(--line); }
 
-  /* the desktop: an agent at work, with Notch's overlay on its edges */
-  .desk { background: radial-gradient(70% 55% at 50% 0%, #1d1d1d 0%, rgba(29,29,29,0) 70%), radial-gradient(60% 50% at 50% 100%, #161616 0%, rgba(22,22,22,0) 70%), #0d0d0d; box-shadow: inset 0 0 0 1px var(--line); }
-  .app { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: min(78%, 820px); height: min(66%, 600px); border-radius: 12px; background: #121212; box-shadow: 0 0 0 1px rgba(255,255,255,.09), 0 40px 90px -20px rgba(0,0,0,.9); overflow: hidden; display: flex; flex-direction: column; }
-  .chrome { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid var(--line); flex: none; }
+  .desk { position: absolute; inset: 6px 6px 6px var(--introW); border-radius: 14px; overflow: hidden; background: radial-gradient(70% 55% at 50% 0%, #1d1d1d 0%, rgba(29,29,29,0) 70%), radial-gradient(60% 50% at 50% 100%, #161616 0%, rgba(22,22,22,0) 70%), #0d0d0d; box-shadow: inset 0 0 0 1px var(--line); clip-path: inset(100% 0 0 0); transition: clip-path 1.1s var(--ease-mask) .1s; }
+  body.ready .desk { clip-path: inset(0 0 0 0); }
+  .app { position: absolute; left: 50%; top: 48%; transform: translate(-50%, -50%); width: min(78%, 820px); height: min(66%, 600px); border-radius: 12px; background: #121212; box-shadow: 0 0 0 1px rgba(255,255,255,.09); overflow: hidden; display: flex; flex-direction: column; }
+  .chrome { height: 44px; display: flex; align-items: center; gap: 8px; padding: 0 16px; border-bottom: 1px solid rgba(255,255,255,.08); flex: none; }
   .chrome i { width: 11px; height: 11px; border-radius: 50%; background: #2e2e2e; }
   .url { margin: 0 auto; font: 13px var(--ui); color: #8f8f8d; background: #1b1b1b; border-radius: 8px; padding: 5px 60px; }
   .page { position: relative; flex: 1; padding: 40px 48px; overflow: hidden; font-family: var(--ui); }
   .page h4 { margin: 0 0 6px; font-size: 26px; font-weight: 600; letter-spacing: -.02em; color: #f1f1ef; }
   .page .hint { margin: 0 0 22px; font-size: 14px; color: #7f8481; }
-  .search { display: flex; align-items: center; height: 48px; border-radius: 12px; background: #1a1a1a; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); padding: 0 16px; font-size: 16px; color: #ececea; transition: box-shadow .2s; }
+  .search { display: flex; align-items: center; height: 48px; border-radius: 12px; background: #1a1a1a; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); padding: 0 16px; font-size: 16px; color: #ececea; transition: box-shadow .2s var(--ease-quad); }
   .search.focus { box-shadow: inset 0 0 0 1.5px rgba(255,159,69,.7); }
   .search .ph { color: #6b706d; }
   .caret { width: 1.5px; height: 20px; background: var(--accent); margin-left: 1px; opacity: 0; }
   .search.focus .caret { opacity: 1; animation: blink 1s steps(1) infinite; }
   @keyframes blink { 50% { opacity: 0; } }
-  .results { margin-top: 18px; display: grid; gap: 10px; opacity: 0; transform: translateY(8px); transition: opacity .4s, transform .5s cubic-bezier(.2,.9,.25,1); }
+  .results { margin-top: 18px; display: grid; gap: 10px; opacity: 0; transform: translateY(8px); transition: opacity .4s var(--ease-quad), transform .5s var(--ease-house); }
   .results.show { opacity: 1; transform: none; }
-  .result { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 12px; background: #171717; transition: background .2s, box-shadow .2s; }
+  .result { display: flex; align-items: center; gap: 14px; padding: 14px; border-radius: 12px; background: #171717; transition: background .2s var(--ease-quad), box-shadow .2s var(--ease-quad); }
   .result.pick { background: #1f1913; box-shadow: inset 0 0 0 1.5px rgba(255,159,69,.55); }
-  .result .thumb { width: 46px; height: 46px; border-radius: 9px; flex: none; background: linear-gradient(145deg, #2c2c2c, #1d1d1d); box-shadow: inset 0 0 0 1px var(--line); }
+  .result .thumb { width: 46px; height: 46px; border-radius: 9px; flex: none; background: linear-gradient(145deg, #2c2c2c, #1d1d1d); box-shadow: inset 0 0 0 1px rgba(255,255,255,.08); }
   .result b { display: block; font-size: 15px; font-weight: 600; color: #ededeb; }
   .result small { font-size: 13px; color: #7f8481; }
   .result .time { margin-left: auto; font-size: 13px; color: #b5b5b3; background: #222; white-space: nowrap; border-radius: 999px; padding: 4px 10px; }
   .dock { position: absolute; left: 50%; bottom: 18px; transform: translateX(-50%); display: flex; gap: 10px; padding: 9px; border-radius: 18px; background: rgba(255,255,255,.05); backdrop-filter: blur(18px); box-shadow: inset 0 0 0 1px rgba(255,255,255,.09); }
   .dock i { width: 40px; height: 40px; border-radius: 11px; background: #222; box-shadow: inset 0 0 0 1px rgba(255,255,255,.06); }
   .dock i:nth-child(3) { background: #161618; box-shadow: inset 0 0 0 2px #FF9F45; }
-  .pointer { position: absolute; left: 30%; top: 70%; z-index: 8; transition: left .75s cubic-bezier(.3,.1,.2,1), top .75s cubic-bezier(.3,.1,.2,1); filter: drop-shadow(0 2px 3px rgba(0,0,0,.4)); }
+  .pointer { position: absolute; left: 30%; top: 70%; z-index: 8; transition: left .75s var(--ease-house), top .75s var(--ease-house); }
   .ring { position: absolute; z-index: 7; width: 30px; height: 30px; margin: -15px 0 0 -15px; border-radius: 50%; border: 2px solid var(--accent); opacity: 0; }
-  .ring.go { animation: ring .45s ease-out; }
+  .ring.go { animation: ring .45s var(--ease-quart); }
   @keyframes ring { from { transform: scale(.4); opacity: .9; } to { transform: scale(1); opacity: 0; } }
+  .desk .pause { position: absolute; right: 18px; top: 18px; z-index: 12; width: 34px; height: 34px; border-radius: 50%; display: grid; place-items: center; --fg: rgba(236,236,234,.9); --bg: #0d0d0d; }
+  .desk .pause svg { width: 11px; height: 11px; }
+  .desk .cap { position: absolute; left: 28px; bottom: 26px; z-index: 11; opacity: 0; pointer-events: none; }
+  body.demo-paused .desk .wave i, body.demo-paused .desk .caret { animation-play-state: paused; }
 
   /* Notch's overlay, as the app draws it */
-  .hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; transition: opacity .45s ease; }
+  .hud { position: absolute; inset: 0; z-index: 10; pointer-events: none; transition: opacity .45s var(--ease-quad); }
   .hud.off { opacity: 0; }
   .glow { position: absolute; inset: 0; box-shadow: inset 0 0 16px 0 rgba(255,159,69,.75), inset 0 0 52px 8px rgba(255,159,69,.32); }
-  .notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 32px; transition: width .45s cubic-bezier(.2,.9,.25,1); }
-  .notch::before, .notch::after { content: ""; position: absolute; top: 0; width: 12px; height: 12px; }
-  .notch::before { left: -12px; background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--notch) 12px); }
-  .notch::after { right: -12px; background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--notch) 12px); }
+  .notch { position: absolute; top: 0; left: 50%; transform: translateX(-50%); height: 32px; transition: width .45s var(--ease-house); }
+  .notch::before, .notch::after, .lnotch::before, .lnotch::after { content: ""; position: absolute; top: 0; width: 12px; height: 12px; }
+  .notch::before, .lnotch::before { left: -12px; background: radial-gradient(circle at 0 100%, transparent 11.5px, var(--notch) 12px); }
+  .notch::after, .lnotch::after { right: -12px; background: radial-gradient(circle at 100% 100%, transparent 11.5px, var(--notch) 12px); }
   .notch .clip { height: 100%; overflow: hidden; background: var(--notch); border-radius: 0 0 13px 13px; }
   .notch .in { display: inline-flex; align-items: center; gap: 10px; height: 100%; padding: 0 18px 2px 16px; white-space: nowrap; font: 500 12px/1 var(--ui); }
   .wave { display: inline-flex; align-items: center; gap: 2px; height: 12px; }
-  .wave i { width: 2.5px; border-radius: 2px; background: var(--accent); animation: wave 1s ease-in-out infinite; }
+  .wave i { width: 2.5px; border-radius: 2px; background: var(--accent); animation: wave 1s var(--ease-quad) infinite; }
   .wave i:nth-child(2) { animation-delay: .15s; } .wave i:nth-child(3) { animation-delay: .3s; } .wave i:nth-child(4) { animation-delay: .45s; }
   @keyframes wave { 0%,100% { height: 3px; } 50% { height: 12px; } }
   .lbl { color: #fafafa; }
-  .act { color: var(--accent); font-weight: 400; transition: opacity .15s ease; }
-  .act.fade { opacity: 0; }
+  .act { color: var(--accent); font-weight: 400; }
+  [data-act] { transition: opacity .15s var(--ease-quad); }
+  [data-act].fade { opacity: 0; }
   .tm { color: rgba(255,255,255,.42); font-weight: 400; font-variant-numeric: tabular-nums; }
 
-  /* the MacBook panel: the camera notch stretches sideways, staying in the menu bar */
-  .side { background: radial-gradient(90% 50% at 50% 30%, #1a1a1a 0%, rgba(26,26,26,0) 70%), #0d0d0d; box-shadow: inset 0 0 0 1px var(--line); display: flex; flex-direction: column; justify-content: center; }
-  .mb { margin: 0 14px; border-radius: 20px 20px 0 0; background: #000; padding: 10px 10px 0; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 40px 80px -30px rgba(0,0,0,.8); -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
-  .ms { position: relative; height: 300px; border-radius: 11px 11px 0 0; overflow: hidden; background: radial-gradient(80% 70% at 50% 100%, #1c1c1c, #101010); }
-  .ms .bar { position: absolute; inset: 0 0 auto; margin: 0; border-radius: 0; height: 26px; background: #262626; display: flex; align-items: center; justify-content: space-between; padding: 0 9px; font: 600 10px/1 var(--ui); color: #d4d4d2; }
+  /* ---------- statement ---------- */
+  .statement { padding-block: clamp(120px, 14vw, 200px) clamp(80px, 10vw, 140px); }
+  .statement .big { font: 400 clamp(24px, 2.6vw, 38px)/1.25 var(--sans); letter-spacing: -.025em; max-width: 24em; }
+
+  /* ---------- pinned stage: the log prints as you scroll ---------- */
+  #log { position: relative; height: 420vh; }
+  #log .pin { position: sticky; top: 0; height: 100vh; display: grid; grid-template-columns: 1.1fr 1fr; gap: 40px; align-items: center; }
+  .edge { position: relative; height: 40px; margin: 40px 0 20px; box-shadow: inset 0 1px 0 var(--line); }
+  .lnotch { position: absolute; top: 0; left: 28px; height: 32px; padding: 0 18px 2px 16px; display: inline-flex; align-items: center; gap: 10px; background: var(--notch); border-radius: 0 0 13px 13px; font: 500 12px/1 var(--ui); white-space: nowrap; transition: opacity .45s var(--ease-quad); }
+  .lnotch.off { opacity: 0; }
+  .timer { font: 400 clamp(110px, 15vw, 230px)/.9 var(--sans); letter-spacing: -.06em; font-variant-numeric: tabular-nums; transition: opacity .45s var(--ease-quad); }
+  .timer.done { opacity: .55; }
+  .receipt { justify-self: end; width: 100%; max-width: 460px; padding: 18px 20px; box-shadow: inset 0 0 0 1px var(--line); border-radius: 4px; font: 400 13px/1.75 var(--mono); text-transform: uppercase; }
+  .receipt .hd, .receipt .r, .receipt .ft { display: grid; grid-template-columns: 52px 1fr auto; gap: 10px; }
+  .receipt .hd { padding-bottom: 10px; margin-bottom: 10px; box-shadow: inset 0 -1px 0 var(--line); }
+  .receipt .r { opacity: 0; transform: translateY(6px); transition: opacity .3s var(--ease-quad), transform .5s var(--ease-house); }
+  .receipt .r.on { opacity: 1; transform: none; }
+  .receipt .r.hi.on { background: var(--fg); color: var(--bg); margin-inline: -6px; padding-inline: 6px; }
+  .receipt .ft { padding-top: 10px; margin-top: 10px; box-shadow: inset 0 1px 0 var(--line); }
+
+  /* ---------- features: tiles ---------- */
+  .feats { padding-top: clamp(80px, 10vw, 140px); }
+  .feats .head { display: flex; justify-content: space-between; align-items: end; gap: 24px; margin-bottom: 40px; }
+  .tiles { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; padding: 0 6px 6px; }
+  .tile { background: var(--tile); border-radius: 14px; min-height: clamp(440px, 62vh, 620px); padding: 28px; display: flex; flex-direction: column; box-shadow: inset 0 0 0 .5px rgba(236,236,234,.12); overflow: hidden; }
+  .tile.wide { grid-column: span 2; }
+  .tile .vis { flex: 1; display: grid; place-items: center; min-height: 200px; margin-bottom: 24px; }
+  .tile p { font: 400 19px/1.32 var(--sans); letter-spacing: -.01em; max-width: 26rem; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; max-width: 320px; }
+  .chip { font: 400 12px/1 var(--mono); text-transform: uppercase; padding: 8px 10px; border-radius: 4px; box-shadow: inset 0 0 0 1px var(--line); }
+  .mininotch { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 32px; padding: 0 16px; border-radius: 0 0 13px 13px; background: #000; font: 500 12px/1 var(--ui); color: var(--accent); }
+  .shot { width: min(100%, 360px); height: 150px; border-radius: 10px; background: linear-gradient(160deg, #222, #181818); position: relative; box-shadow: inset 0 0 0 1px var(--line); }
+  .shot::before { content: "Agent's screenshot"; position: absolute; left: 12px; bottom: 10px; font: 400 11px var(--mono); text-transform: uppercase; opacity: .5; }
+  .shot::after { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 120px; height: 18px; border-radius: 0 0 8px 8px; border: 1px dashed rgba(255,255,255,.22); border-top: 0; }
+  .zero { display: flex; flex-direction: column; align-items: center; font: 400 clamp(120px, 13vw, 200px)/.85 var(--sans); letter-spacing: -.06em; }
+  .zero .label { letter-spacing: .02em; margin-top: 14px; }
+
+  /* the MacBook: the camera notch stretches sideways, staying in the menu bar */
+  .side { align-items: end; }
+  .mb { width: 460px; flex: none; border-radius: 20px 20px 0 0; background: #000; padding: 10px 10px 0; box-shadow: 0 0 0 1px rgba(255,255,255,.1); -webkit-mask-image: linear-gradient(to bottom, #000 70%, transparent); mask-image: linear-gradient(to bottom, #000 70%, transparent); }
+  .ms { position: relative; height: 280px; border-radius: 11px 11px 0 0; overflow: hidden; background: radial-gradient(80% 70% at 50% 100%, #1c1c1c, #101010); }
+  .ms .bar { position: absolute; inset: 0 0 auto; height: 26px; background: #262626; display: flex; align-items: center; justify-content: space-between; padding: 0 9px; font: 600 10px/1 var(--ui); color: #d4d4d2; }
   .ms .bar span:last-child { font-weight: 500; }
   .ms .bar svg { width: 11px; height: 11px; display: block; }
-  .ms .bar > * { transition: opacity .3s; }
+  .ms .bar > * { transition: opacity .3s var(--ease-quad); }
   .side.on .ms .bar > * { opacity: 0; }
-  .ms .w { position: absolute; border-radius: 8px; background: #1b1b1b; box-shadow: 0 0 0 1px rgba(255,255,255,.07), 0 10px 24px rgba(0,0,0,.4); }
+  .ms .w { position: absolute; border-radius: 8px; background: #1b1b1b; box-shadow: 0 0 0 1px rgba(255,255,255,.07); }
   .cam { position: absolute; top: 0; left: 50%; transform: translateX(-50%); width: 64px; height: 26px; background: #000; border-radius: 0 0 8px 8px; z-index: 6; }
-  .grow { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; width: 64px; height: 26px; background: #000; border-radius: 0 0 8px 8px; transition: width .55s cubic-bezier(.2,.9,.25,1); }
-  .grow::before, .grow::after { content: ""; position: absolute; top: 0; width: 8px; height: 8px; opacity: 0; transition: opacity .3s; }
+  .grow { position: absolute; top: 0; left: 50%; transform: translateX(-50%); z-index: 5; width: 64px; height: 26px; background: #000; border-radius: 0 0 8px 8px; transition: width .55s var(--ease-house); }
+  .grow::before, .grow::after { content: ""; position: absolute; top: 0; width: 8px; height: 8px; opacity: 0; transition: opacity .3s var(--ease-quad); }
   .grow::before { left: -8px; background: radial-gradient(circle at 0 100%, transparent 7.6px, #000 8px); }
   .grow::after { right: -8px; background: radial-gradient(circle at 100% 100%, transparent 7.6px, #000 8px); }
-  .grow .in { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; opacity: 0; transition: opacity .3s .1s; font: 500 10px/1.35 var(--ui); white-space: nowrap; }
+  .grow .in { position: absolute; inset: 0; overflow: hidden; border-radius: inherit; display: flex; align-items: center; justify-content: space-between; padding: 0 10px; opacity: 0; transition: opacity .3s var(--ease-quad) .1s; font: 500 10px/1.35 var(--ui); white-space: nowrap; }
   .grow .gl, .grow .gr { width: 153px; flex: none; display: flex; align-items: center; gap: 5px; }
   .grow .gl { justify-content: flex-end; padding-right: 8px; color: #fafafa; }
   .grow .gr { padding-left: 8px; }
-  .grow .gr .act { font-weight: 400; overflow: hidden; text-overflow: ellipsis; }
+  .grow .gr .act { overflow: hidden; text-overflow: ellipsis; }
   .grow .gr .tm { margin-left: auto; font: 400 10px/1 var(--ui); }
   .grow .wave { height: 10px; } .grow .wave i { width: 2px; }
-  .ms .topglow { position: absolute; inset: 0 0 auto; height: 46px; z-index: 4; opacity: 0; transition: opacity .45s; background: linear-gradient(to bottom, rgba(255,159,69,.65), rgba(255,159,69,.34) 14%, rgba(255,159,69,.12) 40%, transparent); }
+  .ms .topglow { position: absolute; inset: 0 0 auto; height: 46px; z-index: 4; opacity: 0; transition: opacity .45s var(--ease-quad); background: linear-gradient(to bottom, rgba(255,159,69,.65), rgba(255,159,69,.34) 14%, rgba(255,159,69,.12) 40%, transparent); }
   .side.on .grow { width: 390px; }
   .side.on .grow::before, .side.on .grow::after, .side.on .grow .in, .side.on .topglow { opacity: 1; }
-  .side .cap { position: absolute; left: 30px; right: 30px; bottom: 30px; margin: 0; font-size: 15px; line-height: 1.45; color: var(--gray); }
-  .side .cap b { display: block; color: var(--text); font-weight: 600; }
 
-  /* ---------- statement ---------- */
-  .statement { padding: 150px 0 40px; }
-  .statement p { font-size: clamp(22px, 1.7vw, 28px); line-height: 1.32; letter-spacing: -.02em; font-weight: 500; max-width: 760px; margin: 0 0 22px; color: var(--gray); }
-  .statement p b { color: var(--text); font-weight: 600; }
+  /* ---------- seam: ink dissolves into paper, block by block ---------- */
+  #seam { position: relative; height: 170vh; }
+  #seam .pin { position: sticky; top: 0; height: 100vh; overflow: hidden; }
+  #blocks { position: absolute; inset: 0; display: grid; }
+  #blocks i { background: var(--paper); box-shadow: 0 0 0 1px var(--paper); opacity: 0; transition: opacity .12s var(--ease-quad); }
+  #blocks i.on { opacity: 1; }
 
-  /* ---------- cinematic feed ---------- */
-  .film { position: relative; height: 720px; overflow: hidden; background: radial-gradient(70% 70% at 60% 60%, #171717 0%, #0a0a0a 70%); }
-  .film::after { content: ""; position: absolute; inset: 0; background: linear-gradient(to bottom, var(--bg) 0%, transparent 18%, transparent 80%, var(--bg) 100%); pointer-events: none; }
-  .plane { position: absolute; left: 50%; top: 50%; width: 1500px; transform: translate(-40%, -44%) perspective(1500px) rotateX(50deg) rotateZ(-27deg); transform-style: preserve-3d; }
-  .feed { animation: drift 26s linear infinite; }
-  .film.paused .feed, .film.paused .wave i { animation-play-state: paused; }
-  @keyframes drift { from { transform: translateY(0); } to { transform: translateY(-50%); } }
-  .row { display: flex; align-items: center; gap: 34px; height: 150px; padding: 0 56px; margin: 0 0 22px; border-radius: 46px; background: #161616; box-shadow: inset 0 0 0 1px rgba(255,255,255,.05); font-size: 62px; font-weight: 600; letter-spacing: -.03em; color: #eaeae8; white-space: nowrap; }
-  .row .sub { color: #6f7471; font-weight: 500; font-size: 52px; }
-  .row .when { margin-left: auto; font-size: 44px; color: #555a57; font-weight: 500; }
-  .row .badge { width: 118px; height: 72px; flex: none; border-radius: 36px; background: #262626; display: grid; place-items: center; }
-  .row.live .badge { background: var(--accent); box-shadow: 0 0 60px rgba(255,159,69,.45); }
-  .row .badge .wave { height: 34px; gap: 6px; }
-  .row .badge .wave i { width: 7px; border-radius: 4px; background: #241307; animation-name: wave-big; }
-  .row:not(.live) .badge .wave i { background: #555a57; animation: none; height: 12px; }
-  @keyframes wave-big { 0%,100% { height: 8px; } 50% { height: 34px; } }
-  /* depth of field: far rows (top) and near rows (bottom) go soft, by position on screen */
-  .dof { position: absolute; left: 0; right: 0; z-index: 1; pointer-events: none; }
-  .dof.far { top: 0; height: 46%; backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px); -webkit-mask-image: linear-gradient(to bottom, #000 35%, transparent); mask-image: linear-gradient(to bottom, #000 35%, transparent); }
-  .dof.near { bottom: 0; height: 30%; backdrop-filter: blur(4px); -webkit-backdrop-filter: blur(4px); -webkit-mask-image: linear-gradient(to top, #000 25%, transparent); mask-image: linear-gradient(to top, #000 25%, transparent); }
-  .film .pause { position: absolute; right: 26px; bottom: 26px; z-index: 3; width: 34px; height: 34px; border-radius: 50%; background: rgba(0,0,0,.55); border: 0; color: #e8e8e6; cursor: pointer; display: grid; place-items: center; }
-  .film .pause svg { width: 12px; height: 12px; }
-  .film .over { position: absolute; left: 0; right: 0; top: 70px; z-index: 2; }
+  /* ---------- install (paper) ---------- */
+  .install { padding-block: clamp(40px, 6vw, 80px) clamp(80px, 10vw, 140px); }
+  .os-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); margin-top: 56px; box-shadow: inset 0 1px 0 var(--line); }
+  .os { padding: 36px 40px 8px 0; }
+  .os + .os { padding-left: 40px; padding-right: 0; box-shadow: inset 1px 0 0 var(--line); }
+  .os h3 { display: flex; align-items: center; gap: 12px; font: 500 28px/1.1 var(--sans); letter-spacing: -.03em; }
+  .os h3 svg { width: 22px; height: 22px; opacity: .55; }
+  .os .req { margin: 8px 0 28px; }
+  .os ol { margin: 0 0 28px; box-shadow: inset 0 1px 0 var(--line); }
+  .os li { display: grid; grid-template-columns: 44px 1fr; padding: 14px 0; box-shadow: inset 0 -1px 0 var(--line); font-size: 15px; line-height: 1.5; }
+  .os li .label { line-height: 1.9; }
+  .os li > span:last-child { opacity: .72; }
+  .os b { font-weight: 500; }
+  .os .lead { font-weight: 500; margin-bottom: 12px; }
+  .cmd { display: flex; align-items: center; gap: 10px; background: var(--raise); border-radius: 10px; padding: 7px 7px 7px 14px; box-shadow: inset 0 0 0 1px var(--line); }
+  .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; padding: 4px 0; font: 400 12.5px var(--mono); scrollbar-width: none; }
+  .copy { flex: none; height: 32px; padding: 0 16px; border-radius: 999px; font: 400 12px var(--mono); text-transform: uppercase; }
+  .os .note { font-size: 14px; opacity: .72; margin: 12px 0 30px; }
+  .os .or { margin-bottom: 12px; }
+  code { font-family: var(--mono); font-size: .88em; }
 
-  /* ---------- details ---------- */
-  section { padding: 120px 0; }
-  h2 { font-size: clamp(32px, 3vw, 48px); line-height: 1.05; letter-spacing: -.04em; font-weight: 600; margin: 0 0 56px; max-width: 22ch; text-wrap: balance; }
-  h2 span { color: var(--gray); }
-  .grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; }
-  .tile { background: var(--raise); border-radius: 14px; padding: 30px 28px 32px; min-height: 300px; display: flex; flex-direction: column; }
-  .tile .vis { flex: 1; display: flex; align-items: center; margin-bottom: 26px; min-height: 120px; }
-  .tile h3 { font-size: 19px; font-weight: 600; letter-spacing: -.02em; margin: 0 0 8px; }
-  .tile p { margin: 0; color: var(--gray); font-size: 15px; line-height: 1.5; }
-  .chips { display: flex; flex-wrap: wrap; gap: 6px; }
-  .chip { font-size: 13px; color: #c7cac8; background: var(--raise-2); border-radius: 999px; padding: 6px 12px; }
-  .mininotch { position: relative; display: inline-flex; align-items: center; gap: 8px; height: 30px; padding: 0 14px; border-radius: 0 0 12px 12px; background: #000; font: 500 12px/1 var(--ui); color: #fafafa; }
-  .shot { width: 100%; height: 120px; border-radius: 10px; background: linear-gradient(160deg, #222, #181818); position: relative; box-shadow: inset 0 0 0 1px var(--line); }
-  .shot::before { content: "Agent's screenshot"; position: absolute; left: 12px; bottom: 10px; font: 12px var(--mono); color: var(--dim); }
-  .shot::after { content: ""; position: absolute; left: 50%; top: 0; transform: translateX(-50%); width: 120px; height: 18px; border-radius: 0 0 8px 8px; border: 1px dashed rgba(255,255,255,.18); border-top: 0; }
-  .counter { font: 600 34px/1.1 var(--sans); letter-spacing: -.03em; color: var(--accent); }
-  .counter small { display: block; font: 500 13px var(--mono); color: var(--dim); letter-spacing: 0; margin-top: 8px; }
+  /* ---------- questions (paper): one open at a time ---------- */
+  .faq { padding-block: 0 clamp(100px, 12vw, 180px); }
+  .faq-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.7fr); gap: 60px; }
+  .count { display: block; margin-top: 18px; font: 400 clamp(56px, 7vw, 110px)/1 var(--sans); letter-spacing: -.04em; }
+  .acc { box-shadow: inset 0 1px 0 var(--line); }
+  .q { box-shadow: inset 0 -1px 0 var(--line); }
+  .q button { position: relative; width: 100%; display: grid; grid-template-columns: 44px 1fr 24px; align-items: center; gap: 10px; padding: 22px 0; text-align: left; isolation: isolate; }
+  .q button::before { content: ""; position: absolute; inset: 0 -12px; z-index: -1; background: color-mix(in srgb, var(--fg) 6%, transparent); transform: scaleY(0); transform-origin: 50% 100%; transition: transform .5s var(--ease-quart); }
+  .q button:hover::before, .q button:focus-visible::before { transform: none; }
+  .q .qt { font: 400 clamp(18px, 1.6vw, 22px)/1.25 var(--sans); letter-spacing: -.015em; }
+  .pm { position: relative; width: 14px; height: 14px; justify-self: end; }
+  .pm::before, .pm::after { content: ""; position: absolute; left: 0; top: 50%; width: 14px; height: 1.5px; margin-top: -.75px; background: currentColor; transition: transform .32s var(--ease-ios); }
+  .pm::after { transform: rotate(90deg); }
+  .q.open .pm::after { transform: rotate(0deg) scaleX(0); }
+  .a { display: grid; grid-template-rows: 0fr; transition: grid-template-rows .2s var(--ease-quad); }
+  .q.open .a { grid-template-rows: 1fr; }
+  .a > div { overflow: hidden; }
+  .a p { padding: 0 0 24px 54px; max-width: 46rem; opacity: .72; }
+  .a code { background: color-mix(in srgb, var(--fg) 7%, transparent); border-radius: 4px; padding: 1px 5px; }
 
-  .install { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px; }
-  .os { background: var(--raise); border-radius: 14px; padding: 34px 34px 36px; }
-  .os h3 { display: flex; align-items: center; gap: 12px; font-size: 24px; letter-spacing: -.03em; font-weight: 600; margin: 0 0 4px; }
-  .os h3 svg { width: 22px; height: 22px; color: var(--gray); }
-  .os .req { color: var(--dim); font: 13px var(--mono); margin: 0 0 24px; }
-  .os ol { list-style: none; counter-reset: s; margin: 0 0 28px; padding: 0; display: grid; gap: 14px; }
-  .os li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; color: var(--gray); font-size: 15px; }
-  .os li::before { content: counter(s, decimal-leading-zero); font: 12px/1.9 var(--mono); color: var(--dim); }
-  .os li b { color: var(--text); font-weight: 600; }
-  .os .lead { font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 10px; }
-  .cmd { display: flex; align-items: center; gap: 10px; background: #0d0d0d; border-radius: 12px; padding: 8px 8px 8px 14px; box-shadow: inset 0 0 0 1px var(--line); }
-  .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: none; padding: 4px 0; font-size: 12px; letter-spacing: -.01em; color: #e6e6e4; scrollbar-width: none; }
-  .copy { flex: none; height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: #f5f5f4; color: #0a0a0a; font: 500 13px var(--sans); cursor: pointer; }
-  .copy:hover { background: #fff; }
-  .os .note { font-size: 14px; color: var(--gray); margin: 10px 0 26px; }
-  .os .or { font: 12px var(--mono); color: var(--dim); margin: 0 0 14px; text-transform: uppercase; letter-spacing: .06em; }
-  code { font-family: var(--mono); font-size: .86em; background: var(--raise-2); border-radius: 6px; padding: 2px 6px; color: #d5d8d6; }
+  /* ---------- footer: a panel that slides over the paper ---------- */
+  footer { position: relative; border-radius: 30px 30px 0 0; padding-top: clamp(80px, 10vw, 140px); overflow: hidden; margin-top: -30px; }
+  footer .close { font: 500 clamp(44px, 6.7vw, 96px)/1.02 var(--sans); letter-spacing: -.04em; margin: 0 0 34px; }
+  .fl { display: flex; flex-wrap: wrap; gap: 10px 26px; margin-top: 80px; padding-top: 20px; box-shadow: inset 0 1px 0 var(--line); }
+  .fl a, .fl span { font: 400 12px/1.4 var(--mono); text-transform: uppercase; }
+  .fl .end { margin-left: auto; }
+  .giant-wrap { margin-top: 40px; }
+  .giant { display: inline-block; font: 500 200px/.8 var(--sans); letter-spacing: -.07em; white-space: nowrap; margin-bottom: -.12em; padding-right: .06em; }
 
-  .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 60px; }
-  .faq h2 { margin: 0; }
-  details { border-top: 1px solid var(--line); padding: 22px 0; }
-  details:last-child { border-bottom: 1px solid var(--line); }
-  summary { cursor: pointer; list-style: none; display: flex; justify-content: space-between; gap: 20px; font-size: 18px; font-weight: 500; letter-spacing: -.01em; }
-  summary::-webkit-details-marker { display: none; }
-  summary::after { content: "+"; color: var(--dim); font-weight: 300; font-size: 24px; line-height: 1; transition: transform .2s; }
-  details[open] summary::after { transform: rotate(45deg); }
-  details p { color: var(--gray); margin: 12px 0 0; max-width: 680px; }
-
-  /* ---------- download bar and footer ---------- */
-  .bar { display: flex; align-items: center; gap: 28px; background: var(--raise); border-radius: 18px; padding: 34px 40px; margin-top: 40px; }
-  .bar svg.icon { width: 76px; height: 76px; flex: none; }
-  .bar h2 { margin: 0; max-width: none; font-size: clamp(26px, 2.6vw, 38px); }
-  .bar .cta { margin-left: auto; }
-  footer { position: relative; padding: 90px 0 0; overflow: hidden; }
-  .watermark { display: block; margin: 70px 0 0; text-align: center; font-size: 29vw; line-height: .74; font-weight: 700; letter-spacing: -.07em;
-    color: transparent; background: linear-gradient(180deg, #353535 0%, #1b1b1b 55%, #0a0a0a 100%); -webkit-background-clip: text; background-clip: text;
-    user-select: none; pointer-events: none; transform: translateY(6%); }
-  footer .wrap { display: flex; align-items: center; gap: 24px; }
-  .wordmark { font-weight: 700; font-style: italic; font-size: 22px; letter-spacing: -.04em; }
-  footer .rule { flex: 1; height: 1px; background: var(--line); }
-  footer .links { display: flex; gap: 22px; font: 13px var(--mono); color: #c3c6c4; }
-  footer .links a:hover { color: #fff; }
-
-  @media (max-width: 1560px) {
-    .hero { grid-template-columns: minmax(340px, 420px) minmax(0, 1fr); }
-    .side { display: none; }
-    .grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  }
+  /* ---------- phone ---------- */
   @media (max-width: 900px) {
-    .hero { grid-template-columns: 1fr; height: auto; }
-    .intro { padding: 90px 22px 40px; }
-    .desk { height: 560px; }
-    .app { width: 88%; }
+    .hero { height: auto; }
+    .hero .pin { position: relative; height: auto; overflow: visible; }
+    .intro { position: relative; width: auto; padding: 108px var(--gut) 36px; }
+    .desk { position: relative; inset: auto !important; height: max(540px, 76vh); margin: 0 6px; border-radius: 14px !important; }
+    .desk .cap { display: none; }
+    .app { width: 90%; }
     .page { padding: 26px; }
-    .film { height: 520px; }
-    .grid, .install, .faq { grid-template-columns: 1fr; }
-    .bar { flex-direction: column; align-items: flex-start; }
-    .bar .cta { margin-left: 0; }
-    footer .wrap { flex-wrap: wrap; }
-    footer .rule { display: none; }
-    nav .links a:not(.pill) { display: none; }
+    nav .links a:not(.btn) { display: none; }
+    #log .pin { grid-template-columns: minmax(0, 1fr); align-content: center; gap: 22px; }
+    .edge { margin: 22px 0 12px; }
+    .receipt { justify-self: stretch; max-width: none; font-size: 11px; padding: 14px 16px; }
+    .feats .head { display: block; }
+    .tiles { grid-template-columns: minmax(0, 1fr); }
+    .tile.wide { grid-column: auto; }
+    .tile { min-height: 440px; padding: 22px; }
+    .tile p { font-size: 17px; }
+    .side .mb { zoom: .66; }
+    .os-grid { grid-template-columns: minmax(0, 1fr); }
+    .os { padding-right: 0; }
+    .os + .os { padding-left: 0; box-shadow: inset 0 1px 0 var(--line); }
+    .faq-grid { grid-template-columns: minmax(0, 1fr); gap: 28px; }
+    .a p { padding-left: 0; }
+    .fl .end { margin-left: 0; }
   }
   @media (max-width: 520px) {
     .notch .in { gap: 8px; padding: 0 12px 2px 11px; font-size: 11px; }
     .notch .tm { display: none; }
     .page h4 { font-size: 22px; }
+    .url { padding: 5px 24px; }
+    .lnotch { left: 14px; font-size: 11px; }
   }
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after { animation: none !important; transition: none !important; }
+    #loader, #seam { display: none; }
+    .lines .ln > span, .rv { transform: none !important; opacity: 1 !important; }
+    .desk { clip-path: none; }
+    .hero, #log { height: auto; }
+    .hero .pin, #log .pin { position: relative; height: auto; min-height: 100vh; }
+    .receipt .r { opacity: 1; transform: none; }
   }
 </style>
+<noscript><style>#loader { display: none; } .lines .ln > span, .rv { transform: none; opacity: 1; } .desk { clip-path: none; } .receipt .r { opacity: 1; transform: none; }</style></noscript>
 </head>
 <body>
 
@@ -266,214 +374,242 @@
     <symbol id="i-win" viewBox="0 0 24 24"><path fill="currentColor" d="M3 5.1 10.4 4v7.1H3V5.1Zm0 13.8 7.4 1.1v-7H3v5.9ZM11.3 3.9 21 2.5v8.6h-9.7V3.9Zm0 16.2 9.7 1.4v-8.5h-9.7v7.1Z"/></symbol>
     <symbol id="i-apple" viewBox="0 0 24 24"><path fill="currentColor" d="M16.4 12.6c0-2.5 2-3.7 2.1-3.8-1.2-1.7-3-1.9-3.6-2-1.5-.2-3 .9-3.8.9-.8 0-2-.9-3.3-.9-1.7 0-3.3 1-4.2 2.5-1.8 3.1-.5 7.7 1.3 10.2.9 1.2 1.9 2.6 3.2 2.6 1.3-.1 1.8-.8 3.3-.8 1.5 0 2 .8 3.3.8 1.4 0 2.3-1.3 3.1-2.5 1-1.4 1.4-2.8 1.4-2.9-.1 0-2.8-1.1-2.8-4.1ZM13.9 5.1c.7-.9 1.2-2 1-3.2-1 .1-2.2.7-3 1.5-.6.7-1.2 1.9-1 3.1 1.1.1 2.3-.6 3-1.4Z"/></symbol>
     <symbol id="i-down" viewBox="0 0 24 24"><path fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" d="M12 4v15m0 0-6-6m6 6 6-6"/></symbol>
-    <symbol id="i-gh" viewBox="0 0 16 16"><path fill="currentColor" d="M8 0C3.58 0 0 3.58 0 8c0 3.54 2.29 6.53 5.47 7.59.4.07.55-.17.55-.38 0-.19-.01-.82-.01-1.49-2.01.37-2.53-.49-2.69-.94-.09-.23-.48-.94-.82-1.13-.28-.15-.68-.52-.01-.53.63-.01 1.08.58 1.23.82.72 1.21 1.87.87 2.33.66.07-.52.28-.87.51-1.07-1.78-.2-3.64-.89-3.64-3.95 0-.87.31-1.59.82-2.15-.08-.2-.36-1.02.08-2.12 0 0 .67-.21 2.2.82.64-.18 1.32-.27 2-.27.68 0 1.36.09 2 .27 1.53-1.04 2.2-.82 2.2-.82.44 1.1.16 1.92.08 2.12.51.56.82 1.27.82 2.15 0 3.07-1.87 3.75-3.65 3.95.29.25.54.73.54 1.48 0 1.07-.01 1.93-.01 2.2 0 .21.15.46.55.38A8.013 8.013 0 0016 8c0-4.42-3.58-8-8-8z"/></symbol>
     <symbol id="i-notch" viewBox="0 0 64 64"><rect x="2" y="2" width="60" height="60" rx="15" fill="#161618"/><rect x="2.5" y="2.5" width="59" height="59" rx="14.5" fill="none" stroke="rgba(255,255,255,.08)"/><rect x="13" y="13" width="38" height="38" rx="6" fill="none" stroke="#FF9F45" stroke-width="3"/><rect x="23" y="9" width="18" height="9.5" rx="3.5" fill="#161618"/><rect x="27" y="12.5" width="1.6" height="3" rx=".8" fill="#FF9F45"/><rect x="30" y="11.5" width="1.6" height="5" rx=".8" fill="#FF9F45"/><rect x="33" y="12" width="1.6" height="4" rx=".8" fill="#FF9F45"/><rect x="36" y="13" width="1.6" height="2" rx=".8" fill="#FF9F45"/></symbol>
   </defs>
 </svg>
 
-<nav id="nav">
-  <div class="wrap">
-    <a class="brand" href="#top"><svg><use href="#i-notch"/></svg>Notch</a>
-    <div class="links">
-      <a href="#how">How it works</a>
-      <a href="#install">Install</a>
-      <a href="https://github.com/Nikhil210206/Notch">GitHub &#8599;</a>
-      <a class="pill light sm" data-download href="https://github.com/Nikhil210206/Notch/releases/latest">Download</a>
-    </div>
+<div id="loader" aria-hidden="true"><div class="lnch"></div><div class="lg"></div><div class="lb"><i></i><i></i><i></i><i></i></div></div>
+<div id="cover" aria-hidden="true"><div class="c1"><div class="bars"><i></i><i></i><i></i><i></i></div></div><div class="c2"><h3></h3></div></div>
+
+<nav id="nav" class="gut">
+  <a class="wm" href="#top">Notch</a>
+  <div class="links">
+    <a class="odo-host" href="#how"><span class="odo" data-odo>How it works</span></a>
+    <a class="odo-host" href="#install"><span class="odo" data-odo>Install</span></a>
+    <a class="odo-host" href="https://github.com/Nikhil210206/Notch"><span class="odo" data-odo>GitHub &#8599;</span></a>
+    <a class="btn pri sm" data-download href="https://github.com/Nikhil210206/Notch/releases/latest"><span class="ic"><svg><use href="#i-down"/></svg></span><span class="t">Download</span></a>
   </div>
 </nav>
 
-<header class="hero" id="top">
-  <div class="intro">
-    <svg class="appicon"><use href="#i-notch"/></svg>
-    <h1>Meet Notch.<span>Know when AI is driving your computer.</span></h1>
-    <div class="cta">
-      <a class="pill light" data-download href="https://github.com/Nikhil210206/Notch/releases/latest"><svg><use href="#i-down"/></svg>Download</a>
-      <a class="pill dark" href="https://github.com/Nikhil210206/Notch">GitHub</a>
-    </div>
-    <div class="platforms">
-      <svg><use href="#i-win"/></svg><svg><use href="#i-apple"/></svg><span class="sep"></span><span>Free and open source</span>
-    </div>
-    <p class="other" id="other"></p>
+<button id="fab" aria-label="Open menu" aria-expanded="false" aria-controls="menu"><i></i><i></i></button>
+<div id="menu">
+  <a class="it odo-host" href="#how"><span class="odo" data-odo>How it works</span><span>&rarr;</span></a>
+  <a class="it odo-host" href="#features"><span class="odo" data-odo>Features</span><span>&rarr;</span></a>
+  <a class="it odo-host" href="#install"><span class="odo" data-odo>Install</span><span>&rarr;</span></a>
+  <a class="it odo-host" href="#faq"><span class="odo" data-odo>Questions</span><span>&rarr;</span></a>
+  <div class="row">
+    <a class="btn pri sm" data-download href="https://github.com/Nikhil210206/Notch/releases/latest"><span class="ic"><svg><use href="#i-down"/></svg></span><span class="t">Download</span></a>
+    <a class="btn q sm odo-host" href="https://github.com/Nikhil210206/Notch"><span class="odo" data-odo>GitHub</span></a>
   </div>
+</div>
 
-  <div class="panel desk" id="desk">
-    <div class="app">
-      <div class="chrome"><i></i><i></i><i></i><span class="url">tablefor.app</span></div>
-      <div class="page">
-        <h4>Find a table</h4>
-        <p class="hint">Restaurants near you, available tonight</p>
-        <div class="search" id="search"><span id="typed"><span class="ph">Search a place or a time</span></span><span class="caret"></span></div>
-        <div class="results" id="results">
-          <div class="result"><span class="thumb"></span><span><b>Juniper &amp; Salt</b><small>Modern Indian &middot; 0.8 km</small></span><span class="time">7:00 pm</span></div>
-          <div class="result" id="pick"><span class="thumb"></span><span><b>The Long Table</b><small>Italian &middot; 1.2 km</small></span><span class="time">7:15 pm</span></div>
-          <div class="result"><span class="thumb"></span><span><b>Kumo Kitchen</b><small>Japanese &middot; 2.0 km</small></span><span class="time">7:30 pm</span></div>
-          <div class="result"><span class="thumb"></span><span><b>Corner Bistro</b><small>French &middot; 2.4 km</small></span><span class="time">8:00 pm</span></div>
+<!-- 1 hero: the product stage -->
+<header class="hero ink" id="top" data-title="Notch">
+  <div class="pin">
+    <div class="intro" id="intro">
+      <svg class="appicon" aria-hidden="true"><use href="#i-notch"/></svg>
+      <h1 class="lines"><span class="ln"><span>Meet Notch.</span></span><span class="ln"><span class="mu">Know when AI is driving your computer.</span></span></h1>
+      <div class="cta">
+        <a class="btn pri" data-download href="https://github.com/Nikhil210206/Notch/releases/latest"><span class="ic"><svg><use href="#i-down"/></svg></span><span class="t">Download</span></a>
+        <a class="btn q odo-host" href="https://github.com/Nikhil210206/Notch"><span class="odo" data-odo>GitHub</span></a>
+      </div>
+      <div class="platforms label mu">
+        <svg aria-hidden="true"><use href="#i-win"/></svg><svg aria-hidden="true"><use href="#i-apple"/></svg><span class="sep"></span><span>Free and open source</span>
+      </div>
+      <p class="other mu" id="other"></p>
+    </div>
+
+    <div class="desk" id="desk">
+      <div class="app">
+        <div class="chrome"><i></i><i></i><i></i><span class="url">tablefor.app</span></div>
+        <div class="page">
+          <h4>Find a table</h4>
+          <p class="hint">Restaurants near you, available tonight</p>
+          <div class="search" id="search"><span id="typed"><span class="ph">Search a place or a time</span></span><span class="caret"></span></div>
+          <div class="results" id="results">
+            <div class="result"><span class="thumb"></span><span><b>Juniper &amp; Salt</b><small>Modern Indian &middot; 0.8 km</small></span><span class="time">7:00 pm</span></div>
+            <div class="result" id="pick"><span class="thumb"></span><span><b>The Long Table</b><small>Italian &middot; 1.2 km</small></span><span class="time">7:15 pm</span></div>
+            <div class="result"><span class="thumb"></span><span><b>Kumo Kitchen</b><small>Japanese &middot; 2.0 km</small></span><span class="time">7:30 pm</span></div>
+            <div class="result"><span class="thumb"></span><span><b>Corner Bistro</b><small>French &middot; 2.4 km</small></span><span class="time">8:00 pm</span></div>
+          </div>
         </div>
       </div>
-    </div>
-    <div class="dock"><i></i><i></i><i></i><i></i><i></i></div>
-    <div class="ring" id="ring"></div>
-    <svg class="pointer" id="pointer" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-6.2 1.4L9.6 20z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
-    <div class="hud" id="hud">
-      <div class="glow"></div>
-      <div class="notch" id="notch"><div class="clip"><div class="in">
-        <span class="wave"><i></i><i></i><i></i><i></i></span>
-        <span class="lbl">AI is using your computer</span>
-        <span class="act" data-act>Thinking&hellip;</span>
-        <span class="tm" data-time>0:00</span>
-      </div></div></div>
-    </div>
-  </div>
-
-  <div class="panel side" id="side">
-    <div class="mb">
-      <div class="ms">
-        <div class="bar"><svg aria-hidden="true"><use href="#i-apple"/></svg><span>10:42</span></div>
-        <div class="w" style="left:24px;top:72px;width:190px;height:190px"></div>
-        <div class="w" style="left:230px;top:112px;width:170px;height:170px"></div>
-        <div class="topglow"></div>
-        <div class="grow"><div class="in">
-          <span class="gl"><span class="wave"><i></i><i></i><i></i><i></i></span>AI is using your computer</span>
-          <span class="gr"><span class="act" data-act>Thinking&hellip;</span><span class="tm" data-time>0:00</span></span>
-        </div></div>
-        <div class="cam"></div>
+      <div class="dock"><i></i><i></i><i></i><i></i><i></i></div>
+      <div class="ring" id="ring"></div>
+      <svg class="pointer" id="pointer" width="24" height="24" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3l14 9-6.2 1.4L9.6 20z" fill="#111" stroke="#fff" stroke-width="1.6" stroke-linejoin="round"/></svg>
+      <div class="hud" id="hud">
+        <div class="glow"></div>
+        <div class="notch" id="notch"><div class="clip"><div class="in">
+          <span class="wave"><i></i><i></i><i></i><i></i></span>
+          <span class="lbl">AI is using your computer</span>
+          <span class="act" data-act>Thinking&hellip;</span>
+          <span class="tm" data-time>0:00</span>
+        </div></div></div>
       </div>
+      <button class="pause hollow" id="pause" aria-label="Pause the animation"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="2" y="1" width="3" height="10" rx="1"/><rect x="7" y="1" width="3" height="10" rx="1"/></svg></button>
+      <p class="cap label" id="cap">Your screen, while an agent drives it</p>
     </div>
-    <p class="cap"><b>On a MacBook,</b>it stretches out of the camera notch and stays in the menu bar.</p>
   </div>
 </header>
 
-<div class="wrap statement" id="how">
-  <p><b>Notch is a tiny, open-source app that lights up your screen when an AI agent takes the wheel.</b> It notices the synthetic clicks and keystrokes agents make, shows what they're doing in a small notch at the top of your screen, and steps aside the moment they're done.</p>
-  <p>Your own typing is never looked at. One native app for Windows and macOS.</p>
-</div>
-
-<div class="film" id="film">
-  <div class="plane"><div class="feed">
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Typing <span class="sub">42 characters</span><span class="when">3s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Pressing Ctrl+S<span class="when">5s</span></div>
-    <div class="row live"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>AI is using your computer <span class="sub">Clicking</span><span class="when">now</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Scrolling down <span class="sub">Downloads</span><span class="when">12s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Double-clicking<span class="when">18s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Thinking&hellip;<span class="when">24s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Done <span class="sub">Notch steps aside</span><span class="when">31s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Typing <span class="sub">42 characters</span><span class="when">3s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Pressing Ctrl+S<span class="when">5s</span></div>
-    <div class="row live"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>AI is using your computer <span class="sub">Clicking</span><span class="when">now</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Scrolling down <span class="sub">Downloads</span><span class="when">12s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Double-clicking<span class="when">18s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Thinking&hellip;<span class="when">24s</span></div>
-    <div class="row"><span class="badge"><span class="wave"><i></i><i></i><i></i><i></i></span></span>Done <span class="sub">Notch steps aside</span><span class="when">31s</span></div>
-  </div></div>
-  <div class="dof far"></div><div class="dof near"></div>
-  <button class="pause" id="pause" aria-label="Pause the animation"><svg viewBox="0 0 12 12" fill="currentColor"><rect x="2" y="1" width="3" height="10" rx="1"/><rect x="7" y="1" width="3" height="10" rx="1"/></svg></button>
-</div>
-
-<section>
-  <div class="wrap">
-    <h2>Quiet when you work. <span>Clear when it doesn't.</span></h2>
-    <div class="grid">
-      <div class="tile">
-        <div class="vis"><div class="chips"><span class="chip">Claude</span><span class="chip">ChatGPT agents</span><span class="chip">Gemini</span><span class="chip">Open-source agents</span><span class="chip">PyAutoGUI</span><span class="chip">Your scripts</span></div></div>
-        <h3>Works with any agent</h3>
-        <p>It doesn't plug into any product. If something moves your mouse or types for you, Notch sees it.</p>
-      </div>
-      <div class="tile">
-        <div class="vis"><span class="mininotch"><span class="wave"><i></i><i></i><i></i><i></i></span>Typing &middot; 42 characters</span></div>
-        <h3>Shows what's happening</h3>
-        <p>Clicking, typing, a shortcut, scrolling. The notch updates live and keeps a timer, then fades out once the agent stops.</p>
-      </div>
-      <div class="tile">
-        <div class="vis"><div class="shot"></div></div>
-        <h3>Invisible to the agent</h3>
-        <p>It's left out of screen captures and clicks pass straight through it, so the agent sees and uses your screen as it is.</p>
-      </div>
-      <div class="tile">
-        <div class="vis"><div class="counter">0 characters stored<small>no account &middot; no telemetry &middot; no tracking</small></div></div>
-        <h3>Private by design</h3>
-        <p>It only checks whether input is synthetic. Typing becomes a count, never text. Its only network use is a daily check for a new version.</p>
-      </div>
-    </div>
-  </div>
+<!-- 2 statement -->
+<section class="ink statement gut" id="how" data-title="How it works">
+  <p class="big rv"><span>Notch is a tiny, open-source app that lights up your screen when an AI agent takes the wheel.</span> <span class="mu">It notices the synthetic clicks and keystrokes agents make, shows what they're doing in a small notch at the top of your screen, and steps aside the moment they're done. Your own typing is never looked at.</span></p>
 </section>
 
-<section id="install" style="padding-top:40px">
-  <div class="wrap">
-    <h2>Up and running <span>in a minute.</span></h2>
-    <div class="install">
-      <div class="os">
-        <h3><svg><use href="#i-win"/></svg>Windows</h3>
-        <p class="req">Windows 10 or 11 &middot; 44 KB</p>
-        <ol>
-          <li><span><b>Download</b> Notch-Windows.zip and unzip it anywhere.</span></li>
-          <li><span><b>Open Notch.exe.</b> If Windows says "Windows protected your PC", choose More info, then Run anyway. The app isn't code-signed yet.</span></li>
-          <li><span>It lives in the system tray. Right-click it and turn on <b>Start with Windows</b>.</span></li>
-        </ol>
-        <a class="pill light" href="https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-Windows.zip"><svg><use href="#i-down"/></svg>Download for Windows</a>
-      </div>
-      <div class="os">
-        <h3><svg><use href="#i-apple"/></svg>macOS</h3>
-        <p class="req">macOS 13 or later &middot; Apple silicon and Intel</p>
-        <p class="lead">Fastest: paste this into Terminal</p>
-        <div class="cmd"><code id="mac-cmd">curl -fsSL https://notch-phi-eight.vercel.app/install.sh | bash</code><button class="copy" type="button" data-copy="mac-cmd">Copy</button></div>
-        <p class="note">It installs Notch in Applications and opens it, and macOS won't block it. Allow Input Monitoring when asked.</p>
-        <p class="or">Or download the app</p>
-        <ol>
-          <li><span><b>Download</b> Notch-macOS.zip, unzip it and move Notch to Applications.</span></li>
-          <li><span><b>Open it once</b> from System Settings &rsaquo; Privacy &amp; Security &rsaquo; <b>Open Anyway</b>. macOS blocks it at first because the app isn't notarized by Apple yet.</span></li>
-          <li><span><b>Allow Input Monitoring</b> when asked, then turn on Open at Login from the menu bar icon.</span></li>
-        </ol>
-        <a class="pill light" href="https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-macOS.zip"><svg><use href="#i-down"/></svg>Download for macOS</a>
-      </div>
-    </div>
-  </div>
-</section>
-
-<section style="padding-top:40px">
-  <div class="wrap faq">
+<!-- 3 pinned stage: one session, printed line by line -->
+<section class="stage ink" id="log">
+  <div class="pin gut">
     <div>
-      <h2>Good to know</h2>
+      <h2 class="h2 lines"><span class="ln"><span>Every move, said out loud.</span></span><span class="ln"><span class="mu">Then it steps aside.</span></span></h2>
+      <div class="edge"><div class="lnotch" id="lnotch">
+        <span class="wave"><i></i><i></i><i></i><i></i></span>
+        <span class="lbl">AI is using your computer</span>
+        <span class="act" id="lact">Thinking&hellip;</span>
+      </div></div>
+      <div class="timer" id="timer">0:00</div>
+      <p class="label mu" style="margin-top:10px">Time since the agent took over</p>
     </div>
-    <div>
-      <details><summary>Will it slow my computer down?</summary><p>No. While nothing is happening, Notch only waits for input events. While it's showing, it animates four small bars at 30 frames a second.</p></details>
-      <details><summary>Can the agent see the glow in its screenshots?</summary><p>No. Notch asks the system to leave its overlay out of screen captures, so agents see your screen exactly as it is. On recent macOS versions some capture methods may still include it.</p></details>
-      <details><summary>What else can make it light up?</summary><p>Anything that sends synthetic input: remote-desktop tools, macro apps, or a password manager's auto-type. Keep-awake tools that tap hidden keys are ignored, and pointer movement alone never starts it.</p></details>
-      <details><summary>Which agents won't trigger it?</summary><p>Agents that only work in the background, through an app's accessibility controls or an API, without moving the mouse or typing.</p></details>
-      <details><summary>Can I change the text or the colour?</summary><p>Yes. Create <code>settings.json</code> in <code>%APPDATA%\Notch</code> on Windows or <code>~/Library/Application Support/Notch</code> on a Mac with <code>{"label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25, "checkForUpdates": true}</code>, then restart Notch.</p></details>
-      <details><summary>How do I get new versions?</summary><p>Notch checks once a day. When a new version is out, "Update to Notch" appears in its tray or menu bar menu and you get one notification; clicking it installs the update and restarts Notch. The check only asks GitHub for the newest version number. Turn it off with <code>"checkForUpdates": false</code> in settings.json.</p></details>
-      <details><summary>How do I pause or quit it?</summary><p>From the tray icon on Windows or the menu bar icon on a Mac: Pause for 1 hour, Show a preview, or Quit Notch.</p></details>
+    <div class="receipt" id="receipt">
+      <div class="hd mu"><span>Time</span><span>In the notch</span><span>Input</span></div>
+      <div class="r"><span>0:00</span><span>Thinking&hellip;</span><span>&mdash;</span></div>
+      <div class="r"><span>0:01</span><span>Clicking</span><span>Mouse</span></div>
+      <div class="r"><span>0:02</span><span>Typing &middot; 26 characters</span><span>Keys</span></div>
+      <div class="r"><span>0:03</span><span>Pressing Enter</span><span>Keys</span></div>
+      <div class="r"><span>0:04</span><span>Scrolling down</span><span>Wheel</span></div>
+      <div class="r"><span>0:05</span><span>Double-clicking</span><span>Mouse</span></div>
+      <div class="r"><span>0:06</span><span>Pressing Ctrl+S</span><span>Shortcut</span></div>
+      <div class="r hi"><span>0:31</span><span>Notch steps aside</span><span>Idle 25 s</span></div>
+      <div class="ft"><span></span><span>Typed text kept</span><span>None</span></div>
     </div>
   </div>
 </section>
 
-<div class="wrap">
-  <div class="bar">
-    <svg class="icon"><use href="#i-notch"/></svg>
-    <h2>Know who's driving your computer</h2>
-    <div class="cta">
-      <a class="pill dark" href="https://github.com/Nikhil210206/Notch">GitHub</a>
-      <a class="pill light" data-download href="https://github.com/Nikhil210206/Notch/releases/latest"><svg><use href="#i-down"/></svg>Download</a>
+<!-- 4 features: tiles -->
+<section class="ink feats" id="features" data-title="Features">
+  <div class="gut head">
+    <div><h2 class="h2 lines"><span class="ln"><span>Quiet when you work.</span></span><span class="ln"><span class="mu">Clear when it doesn't.</span></span></h2></div>
+    <span class="label mu">Windows 10 and 11 &middot; macOS 13 and later</span>
+  </div>
+  <div class="tiles">
+    <div class="tile wide rv">
+      <div class="vis side" id="side">
+        <div class="mb">
+          <div class="ms">
+            <div class="bar"><svg aria-hidden="true"><use href="#i-apple"/></svg><span>10:42</span></div>
+            <div class="w" style="left:24px;top:72px;width:190px;height:190px"></div>
+            <div class="w" style="left:230px;top:112px;width:170px;height:170px"></div>
+            <div class="topglow"></div>
+            <div class="grow"><div class="in">
+              <span class="gl"><span class="wave"><i></i><i></i><i></i><i></i></span>AI is using your computer</span>
+              <span class="gr"><span class="act" data-act>Thinking&hellip;</span><span class="tm" data-time>0:00</span></span>
+            </div></div>
+            <div class="cam"></div>
+          </div>
+        </div>
+      </div>
+      <p>On a MacBook, it stretches out of the camera notch. <span class="mu">It stays in the menu bar instead of covering your windows.</span></p>
+    </div>
+    <div class="tile rv">
+      <div class="vis"><div class="chips"><span class="chip">Claude</span><span class="chip">ChatGPT agents</span><span class="chip">Gemini</span><span class="chip">Open-source agents</span><span class="chip">PyAutoGUI</span><span class="chip">Your scripts</span></div></div>
+      <p>Works with any agent. <span class="mu">It doesn't plug into any product. If something moves your mouse or types for you, Notch sees it.</span></p>
+    </div>
+    <div class="tile rv">
+      <div class="vis"><span class="mininotch"><span class="wave"><i></i><i></i><i></i><i></i></span><span data-act>Thinking&hellip;</span></span></div>
+      <p>Shows what's happening. <span class="mu">Clicking, typing, a shortcut, scrolling. The notch updates live and keeps a timer, then fades out once the agent stops.</span></p>
+    </div>
+    <div class="tile rv">
+      <div class="vis"><div class="shot"></div></div>
+      <p>Invisible to the agent. <span class="mu">It's left out of screen captures and clicks pass straight through it, so the agent sees and uses your screen as it is.</span></p>
+    </div>
+    <div class="tile rv">
+      <div class="vis"><div class="zero">0<span class="label mu">Characters stored</span></div></div>
+      <p>Private by design. <span class="mu">It only checks whether input is synthetic. Typing becomes a count, never text. Its only network use is a daily check for a new version.</span></p>
     </div>
   </div>
-</div>
+</section>
 
-<footer>
-  <div class="wrap">
-    <span class="wordmark">Notch</span>
-    <span class="rule"></span>
-    <div class="links">
-      <a href="https://github.com/Nikhil210206/Notch">GitHub</a>
-      <a href="https://github.com/Nikhil210206/Notch/releases">Releases</a>
-      <a href="https://github.com/Nikhil210206/Notch/blob/main/LICENSE">MIT license</a>
-      <span>&copy; 2026</span>
+<!-- 5 seam: ink to paper -->
+<section id="seam" class="ink" aria-hidden="true"><div class="pin"><div id="blocks"></div></div></section>
+
+<!-- 6 install -->
+<section class="paper install gut" id="install" data-title="Install">
+  <h2 class="h2 lines"><span class="ln"><span>Up and running</span></span><span class="ln"><span class="mu">in a minute.</span></span></h2>
+  <div class="os-grid">
+    <div class="os">
+      <h3><svg aria-hidden="true"><use href="#i-win"/></svg>Windows</h3>
+      <p class="req label mu">Windows 10 or 11 &middot; 44 KB</p>
+      <ol>
+        <li><span class="label mu">01</span><span><b>Download</b> Notch-Windows.zip and unzip it anywhere.</span></li>
+        <li><span class="label mu">02</span><span><b>Open Notch.exe.</b> If Windows says "Windows protected your PC", choose More info, then Run anyway. The app isn't code-signed yet.</span></li>
+        <li><span class="label mu">03</span><span>It lives in the system tray. Right-click it and turn on <b>Start with Windows</b>.</span></li>
+      </ol>
+      <a class="btn pri" href="https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-Windows.zip"><span class="ic"><svg><use href="#i-down"/></svg></span><span class="t">Download for Windows</span></a>
+    </div>
+    <div class="os">
+      <h3><svg aria-hidden="true"><use href="#i-apple"/></svg>macOS</h3>
+      <p class="req label mu">macOS 13 or later &middot; Apple silicon and Intel</p>
+      <p class="lead">Fastest: paste this into Terminal</p>
+      <div class="cmd"><code id="mac-cmd">curl -fsSL https://notch-phi-eight.vercel.app/install.sh | bash</code><button class="copy hollow" type="button" data-copy="mac-cmd">Copy</button></div>
+      <p class="note">It installs Notch in Applications and opens it, and macOS won't block it. Allow Input Monitoring when asked.</p>
+      <p class="or label mu">Or download the app</p>
+      <ol>
+        <li><span class="label mu">01</span><span><b>Download</b> Notch-macOS.zip, unzip it and move Notch to Applications.</span></li>
+        <li><span class="label mu">02</span><span><b>Open it once</b> from System Settings &rsaquo; Privacy &amp; Security &rsaquo; <b>Open Anyway</b>. macOS blocks it at first because the app isn't notarized by Apple yet.</span></li>
+        <li><span class="label mu">03</span><span><b>Allow Input Monitoring</b> when asked, then turn on Open at Login from the menu bar icon.</span></li>
+      </ol>
+      <a class="btn pri" href="https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-macOS.zip"><span class="ic"><svg><use href="#i-down"/></svg></span><span class="t">Download for macOS</span></a>
     </div>
   </div>
-  <span class="watermark" aria-hidden="true">Notch</span>
+</section>
+
+<!-- 7 questions -->
+<section class="paper faq gut" id="faq" data-title="Questions">
+  <div class="faq-grid">
+    <div>
+      <h2 class="h2">Good to know.</h2>
+      <span class="count mu">(07)</span>
+    </div>
+    <div class="acc" id="acc">
+      <div class="q"><button aria-expanded="false"><span class="label mu">01</span><span class="qt">Will it slow my computer down?</span><span class="pm"></span></button><div class="a"><div><p>No. While nothing is happening, Notch only waits for input events. While it's showing, it animates four small bars at 30 frames a second.</p></div></div></div>
+      <div class="q"><button aria-expanded="false"><span class="label mu">02</span><span class="qt">Can the agent see the glow in its screenshots?</span><span class="pm"></span></button><div class="a"><div><p>No. Notch asks the system to leave its overlay out of screen captures, so agents see your screen exactly as it is. On recent macOS versions some capture methods may still include it.</p></div></div></div>
+      <div class="q"><button aria-expanded="false"><span class="label mu">03</span><span class="qt">What else can make it light up?</span><span class="pm"></span></button><div class="a"><div><p>Anything that sends synthetic input: remote-desktop tools, macro apps, or a password manager's auto-type. Keep-awake tools that tap hidden keys are ignored, and pointer movement alone never starts it.</p></div></div></div>
+      <div class="q"><button aria-expanded="false"><span class="label mu">04</span><span class="qt">Which agents won't trigger it?</span><span class="pm"></span></button><div class="a"><div><p>Agents that only work in the background, through an app's accessibility controls or an API, without moving the mouse or typing.</p></div></div></div>
+      <div class="q"><button aria-expanded="false"><span class="label mu">05</span><span class="qt">Can I change the text or the colour?</span><span class="pm"></span></button><div class="a"><div><p>Yes. Create <code>settings.json</code> in <code>%APPDATA%\Notch</code> on Windows or <code>~/Library/Application Support/Notch</code> on a Mac with <code>{"label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25, "checkForUpdates": true}</code>, then restart Notch.</p></div></div></div>
+      <div class="q"><button aria-expanded="false"><span class="label mu">06</span><span class="qt">How do I get new versions?</span><span class="pm"></span></button><div class="a"><div><p>Notch checks once a day. When a new version is out, "Update to Notch" appears in its tray or menu bar menu and you get one notification; clicking it installs the update and restarts Notch. The check only asks GitHub for the newest version number. Turn it off with <code>"checkForUpdates": false</code> in settings.json.</p></div></div></div>
+      <div class="q"><button aria-expanded="false"><span class="label mu">07</span><span class="qt">How do I pause or quit it?</span><span class="pm"></span></button><div class="a"><div><p>From the tray icon on Windows or the menu bar icon on a Mac: Pause for 1 hour, Show a preview, or Quit Notch.</p></div></div></div>
+    </div>
+  </div>
+</section>
+
+<!-- 8 footer -->
+<footer class="ink gut" id="end">
+  <h2 class="close lines"><span class="ln"><span>Know who's driving</span></span><span class="ln"><span>your computer.</span></span></h2>
+  <div class="cta">
+    <a class="btn pri" data-download href="https://github.com/Nikhil210206/Notch/releases/latest"><span class="ic"><svg><use href="#i-down"/></svg></span><span class="t">Download</span></a>
+    <a class="btn q odo-host" href="https://github.com/Nikhil210206/Notch"><span class="odo" data-odo>GitHub</span></a>
+  </div>
+  <div class="fl">
+    <a class="ul" href="https://github.com/Nikhil210206/Notch">GitHub</a>
+    <a class="ul" href="https://github.com/Nikhil210206/Notch/releases">Releases</a>
+    <a class="ul" href="https://github.com/Nikhil210206/Notch/blob/main/LICENSE">MIT license</a>
+    <a class="ul" href="#top">Back to top</a>
+    <span class="end mu">&copy; 2026</span>
+  </div>
+  <div class="giant-wrap"><span class="giant" id="giant" aria-hidden="true">Notch</span></div>
 </footer>
 
+<script src="https://unpkg.com/lenis@1.1.14/dist/lenis.min.js"></script>
 <script>
   var REPO = 'https://github.com/Nikhil210206/Notch/releases/latest/download/';
+  var reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  var $ = function (s) { return document.querySelector(s); };
+  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  function clamp(v, a, b) { return Math.max(a === undefined ? 0 : a, Math.min(b === undefined ? 1 : b, v)); }
+  function prog(el) { var r = el.getBoundingClientRect(); return clamp(-r.top / (r.height - innerHeight)); }
+  function easeInOut(t) { return t < .5 ? 2 * t * t : 1 - Math.pow(-2 * t + 2, 2) / 2; }
+  var GLYPHS = 'ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789#%&*+=/';
+  function rnd() { return GLYPHS[Math.floor(Math.random() * GLYPHS.length)]; }
 
   // Download buttons go straight to the file for the visitor's system.
   (function () {
@@ -482,12 +618,34 @@
     var other = document.getElementById('other');
     if (mac || win) {
       document.querySelectorAll('[data-download]').forEach(function (a) { a.href = REPO + (mac ? 'Notch-macOS.zip' : 'Notch-Windows.zip'); });
-      other.innerHTML = mac ? 'For macOS 13 or later. Or <a href="#install">install it from Terminal</a>. Also on <a href="' + REPO + 'Notch-Windows.zip">Windows</a>.'
-                            : 'For Windows 10 and 11. Also on <a href="' + REPO + 'Notch-macOS.zip">macOS</a>.';
+      other.innerHTML = mac ? 'For macOS 13 or later. Or <a class="ul" href="#install">install it from Terminal</a>. Also on <a class="ul" href="' + REPO + 'Notch-Windows.zip">Windows</a>.'
+                            : 'For Windows 10 and 11. Also on <a class="ul" href="' + REPO + 'Notch-macOS.zip">macOS</a>.';
     } else {
-      other.innerHTML = 'For <a href="' + REPO + 'Notch-Windows.zip">Windows</a> and <a href="' + REPO + 'Notch-macOS.zip">macOS</a>.';
+      other.innerHTML = 'For <a class="ul" href="' + REPO + 'Notch-Windows.zip">Windows</a> and <a class="ul" href="' + REPO + 'Notch-macOS.zip">macOS</a>.';
     }
   })();
+
+  // Odometer: split labels into rolling letter slots.
+  document.querySelectorAll('[data-odo]').forEach(function (el) {
+    var text = el.textContent; el.textContent = ''; el.setAttribute('aria-label', text);
+    Array.from(text).forEach(function (ch, i) {
+      var s = document.createElement('span'); s.className = 's'; s.setAttribute('aria-hidden', 'true');
+      var c = document.createElement('span'); c.className = 'c'; c.style.transitionDelay = (i * 14) + 'ms';
+      var col = ch === ' ' ? [' ', ' ', ' ', ' ', ' ', ' '] : [ch, rnd(), rnd(), rnd(), rnd(), ch];
+      col.forEach(function (g) { var g1 = document.createElement('span'); g1.textContent = g; c.appendChild(g1); });
+      s.appendChild(c); el.appendChild(s);
+    });
+  });
+
+  function scramble(el, text, dur) {
+    if (reduce) { el.textContent = text; return; }
+    var start = performance.now();
+    (function f(t) {
+      var k = Math.min((t - start) / dur, 1), n = Math.floor(k * text.length);
+      el.textContent = text.slice(0, n) + Array.from(text.slice(n)).map(function (c) { return c === ' ' ? ' ' : rnd(); }).join('');
+      if (k < 1) requestAnimationFrame(f);
+    })(start);
+  }
 
   // Copy buttons.
   document.querySelectorAll('[data-copy]').forEach(function (b) {
@@ -498,29 +656,110 @@
     });
   });
 
-  // The nav slides in once the hero is behind you.
-  var nav = document.getElementById('nav');
-  addEventListener('scroll', function () { nav.classList.toggle('show', scrollY > innerHeight * .7); }, { passive: true });
+  // Loader: the four bars bounce, then fly up into the notch while the glow comes on. First visit only.
+  var loader = $('#loader');
+  function ready() { document.body.classList.add('ready'); }
+  var seen = false;
+  try { seen = sessionStorage.getItem('notch-seen'); sessionStorage.setItem('notch-seen', '1'); } catch (e) {}
+  if (reduce || seen) { loader.style.display = 'none'; ready(); }
+  else {
+    requestAnimationFrame(function () { loader.classList.add('l1'); });
+    setTimeout(function () { loader.classList.add('l2'); }, 900);
+    setTimeout(function () { loader.classList.add('l3'); ready(); }, 1500);
+    setTimeout(function () { loader.style.display = 'none'; }, 1950);
+  }
 
-  // The film: pause and play.
-  var film = document.getElementById('film'), pause = document.getElementById('pause');
-  pause.addEventListener('click', function () {
-    var paused = film.classList.toggle('paused');
-    pause.setAttribute('aria-label', paused ? 'Play the animation' : 'Pause the animation');
-    pause.innerHTML = paused ? '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.5v9l7-4.5z"/></svg>'
-                             : '<svg viewBox="0 0 12 12" fill="currentColor"><rect x="2" y="1" width="3" height="10" rx="1"/><rect x="7" y="1" width="3" height="10" rx="1"/></svg>';
+  // Reveals.
+  var io = new IntersectionObserver(function (es) {
+    es.forEach(function (e) { if (e.isIntersecting) { e.target.classList.add('in'); io.unobserve(e.target); } });
+  }, { threshold: .2 });
+  document.querySelectorAll('.rv, .lines').forEach(function (el) { if (!el.closest('.hero')) io.observe(el); });
+
+  // Smooth scroll.
+  var lenis = null;
+  if (window.Lenis && !reduce) {
+    lenis = new Lenis({ lerp: .1 });
+    (function raf(t) { lenis.raf(t); requestAnimationFrame(raf); })(0);
+  }
+
+  // Page cover: a cover rises with the bars, the place you're going rises over it with its name, then the page lands.
+  var cover = $('#cover'), c1 = cover.querySelector('.c1'), c2 = cover.querySelector('.c2'), ct = c2.querySelector('h3'), going = false;
+  function groundAt(el) { var s = el && el.closest('.paper, .ink'); return s && s.classList.contains('paper') ? 'paper' : 'ink'; }
+  function jump(t) { if (lenis) lenis.scrollTo(t, { immediate: true, force: true }); else t.scrollIntoView(); }
+  async function go(t) {
+    if (going) return;
+    if (reduce) { t.scrollIntoView(); return; }
+    going = true;
+    var here = groundAt(document.elementFromPoint(innerWidth / 2, innerHeight / 2)), there = groundAt(t);
+    c1.style.background = here === 'ink' ? 'var(--paper)' : 'var(--ink)';
+    c2.style.background = there === 'ink' ? 'var(--ink)' : 'var(--paper)';
+    c2.style.color = there === 'ink' ? 'var(--ink-text)' : 'var(--paper-text)';
+    ct.textContent = '';
+    cover.className = 'live'; await wait(20);
+    cover.classList.add('a'); await wait(650);
+    jump(t);
+    cover.classList.add('b'); scramble(ct, t.getAttribute('data-title') || '', 550); await wait(800);
+    cover.classList.add('out'); await wait(650);
+    cover.className = ''; going = false;
+  }
+  document.addEventListener('click', function (e) {
+    var a = e.target.closest('a[href^="#"]'); if (!a) return;
+    var id = a.getAttribute('href'); if (id.length < 2) return;
+    var t = document.querySelector(id); if (!t) return;
+    e.preventDefault(); closeMenu(); go(t);
   });
 
-  // The hero: an agent books a table while Notch shows what it's doing.
-  var desk = document.getElementById('desk'), hud = document.getElementById('hud'), side = document.getElementById('side');
-  var notch = document.getElementById('notch'), pointer = document.getElementById('pointer'), ring = document.getElementById('ring');
-  var search = document.getElementById('search'), typed = document.getElementById('typed');
-  var results = document.getElementById('results'), pick = document.getElementById('pick');
-  var acts = document.querySelectorAll('[data-act]'), times = document.querySelectorAll('[data-time]');
-  var started = Date.now(), active = false;
-  var reduced = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  // Floating menu.
+  var fab = $('#fab'), menu = $('#menu');
+  function closeMenu() { fab.classList.remove('on'); menu.classList.remove('on'); fab.setAttribute('aria-expanded', 'false'); fab.setAttribute('aria-label', 'Open menu'); }
+  fab.addEventListener('click', function () {
+    var on = !menu.classList.contains('on');
+    fab.classList.toggle('on', on); menu.classList.toggle('on', on);
+    fab.setAttribute('aria-expanded', on); fab.setAttribute('aria-label', on ? 'Close menu' : 'Open menu');
+  });
+  addEventListener('keydown', function (e) { if (e.key === 'Escape') closeMenu(); });
+  document.addEventListener('pointerdown', function (e) { if (menu.classList.contains('on') && !e.target.closest('#menu, #fab')) closeMenu(); });
 
-  function wait(ms) { return new Promise(function (r) { setTimeout(r, ms); }); }
+  // Questions: one open at a time.
+  document.querySelectorAll('#acc .q').forEach(function (q) {
+    var b = q.querySelector('button');
+    b.addEventListener('click', function () {
+      var open = !q.classList.contains('open');
+      document.querySelectorAll('#acc .q.open').forEach(function (o) { o.classList.remove('open'); o.querySelector('button').setAttribute('aria-expanded', 'false'); });
+      q.classList.toggle('open', open); b.setAttribute('aria-expanded', open);
+    });
+  });
+
+  // Fit the footer wordmark to the page width.
+  var giant = $('#giant');
+  function fit() {
+    giant.style.fontSize = '200px';
+    var w = giant.getBoundingClientRect().width, box = giant.parentElement.parentElement, cs = getComputedStyle(box);
+    var avail = box.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+    giant.style.fontSize = (200 * avail / w).toFixed(1) + 'px';
+  }
+  fit(); if (document.fonts) document.fonts.ready.then(fit);
+
+  // Seam blocks: ink turns to paper block by block as you scroll.
+  var blocks = $('#blocks'), bl = [], last = {};
+  function buildBlocks() {
+    blocks.innerHTML = ''; bl = [];
+    var cols = innerWidth < 760 ? 8 : 16, size = innerWidth / cols, rows = Math.ceil(innerHeight / size);
+    blocks.style.gridTemplateColumns = 'repeat(' + cols + ',1fr)'; blocks.style.gridAutoRows = size + 'px';
+    for (var i = 0; i < cols * rows; i++) { var b = document.createElement('i'); b.t = .08 + Math.random() * .74; blocks.appendChild(b); bl.push(b); }
+  }
+  buildBlocks();
+  addEventListener('resize', function () { fit(); buildBlocks(); last = {}; });
+
+  // The hero: an agent books a table while Notch shows what it's doing.
+  var desk = $('#desk'), hud = $('#hud'), side = $('#side'), intro = $('#intro'), cap = $('#cap'), hero = $('#top'), nav = $('#nav');
+  var notch = $('#notch'), pointer = $('#pointer'), ring = $('#ring');
+  var search = $('#search'), typed = $('#typed');
+  var results = $('#results'), pick = $('#pick');
+  var acts = document.querySelectorAll('[data-act]'), times = document.querySelectorAll('[data-time]');
+  var started = Date.now(), active = false, paused = false, pausedAt = 0, aim = null;
+
+  function nap(ms) { return wait(ms).then(function hold() { return paused ? wait(150).then(hold) : null; }); }
   function size() { notch.style.width = notch.querySelector('.in').offsetWidth + 'px'; }
   function say(text) {
     acts.forEach(function (a) { a.classList.add('fade'); });
@@ -530,51 +769,115 @@
     active = on; hud.classList.toggle('off', !on); side.classList.toggle('on', on);
     if (on) started = Date.now();
   }
-  function moveTo(el, fx, fy) {
-    var d = desk.getBoundingClientRect(), r = el.getBoundingClientRect();
-    pointer.style.left = (r.left - d.left + r.width * (fx || .5)) + 'px';
-    pointer.style.top = (r.top - d.top + r.height * (fy || .5)) + 'px';
-    return wait(800);
+  function place() {
+    if (!aim) return;
+    var d = desk.getBoundingClientRect(), r = aim.el.getBoundingClientRect();
+    pointer.style.left = (r.left - d.left + r.width * aim.fx) + 'px';
+    pointer.style.top = (r.top - d.top + r.height * aim.fy) + 'px';
   }
+  function moveTo(el, fx, fy) { aim = { el: el, fx: fx || .5, fy: fy || .5 }; place(); return nap(800); }
   function click() {
     ring.style.left = pointer.style.left; ring.style.top = pointer.style.top;
     ring.classList.remove('go'); void ring.offsetWidth; ring.classList.add('go');
   }
   setInterval(function () {
-    if (!active) return;
+    if (!active || paused) return;
     var s = Math.floor((Date.now() - started) / 1000);
     times.forEach(function (t) { t.textContent = Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); });
   }, 500);
+
+  var pause = $('#pause');
+  pause.addEventListener('click', function () {
+    paused = !paused;
+    if (paused) pausedAt = Date.now(); else started += Date.now() - pausedAt;
+    document.body.classList.toggle('demo-paused', paused);
+    pause.setAttribute('aria-label', paused ? 'Play the animation' : 'Pause the animation');
+    pause.innerHTML = paused ? '<svg viewBox="0 0 12 12" fill="currentColor"><path d="M3 1.5v9l7-4.5z"/></svg>'
+                             : '<svg viewBox="0 0 12 12" fill="currentColor"><rect x="2" y="1" width="3" height="10" rx="1"/><rect x="7" y="1" width="3" height="10" rx="1"/></svg>';
+  });
 
   async function loop() {
     var query = 'dinner for two, friday 7pm';
     while (true) {
       typed.innerHTML = '<span class="ph">Search a place or a time</span>';
       search.classList.remove('focus'); results.classList.remove('show'); results.style.transform = ''; pick.classList.remove('pick');
-      await wait(1800);
+      await nap(1800);
 
       setActive(true); say('Thinking…'); size();
-      await wait(1400);
+      await nap(1400);
       await moveTo(search, .3, .5); say('Clicking'); click(); search.classList.add('focus'); typed.textContent = '';
-      await wait(600);
+      await nap(600);
       for (var i = 1; i <= query.length; i++) {
         typed.textContent = query.slice(0, i);
         if (i === 1 || i % 3 === 0 || i === query.length) say(i === 1 ? 'Typing' : 'Typing · ' + i + ' characters');
-        await wait(70);
+        await nap(70);
       }
-      await wait(500); say('Pressing Enter'); results.classList.add('show');
-      await wait(1400);
+      await nap(500); say('Pressing Enter'); results.classList.add('show');
+      await nap(1400);
       await moveTo(results, .6, .6); say('Scrolling down'); results.style.transform = 'translateY(-46px)';
-      await wait(1200);
+      await nap(1200);
       await moveTo(pick, .75, .5); say('Clicking'); click(); pick.classList.add('pick');
-      await wait(1300); say('Thinking…');
-      await wait(2200);
+      await nap(1300); say('Thinking…');
+      await nap(2200);
       setActive(false);
-      await wait(1400);
+      await nap(1400);
     }
   }
   size();
-  if (reduced) { setActive(true); say('Clicking'); } else { loop(); }
+  if (reduce) { setActive(true); say('Clicking'); } else { loop(); }
+
+  // Scroll-driven stages.
+  var log = $('#log'), timer = $('#timer'), lnotch = $('#lnotch'), lact = $('#lact');
+  var rows = Array.from(document.querySelectorAll('#receipt .r'));
+  var LOG = rows.map(function (r) { var c = r.children, p = c[0].textContent.split(':'); return { t: +p[0] * 60 + +p[1], a: c[1].textContent }; });
+  var seam = $('#seam');
+  function fmt(s) { return Math.floor(s / 60) + ':' + String(Math.floor(s % 60)).padStart(2, '0'); }
+
+  function tick() {
+    // nav slides in once the hero is behind you
+    nav.classList.toggle('show', hero.getBoundingClientRect().bottom < innerHeight * .5);
+
+    if (!reduce) {
+      // hero: the stage tile grows until it is your whole screen
+      var wide = innerWidth > 900, ph = wide ? prog(hero) : -1;
+      if (ph !== last.ph) {
+        last.ph = ph;
+        if (wide) {
+          var e = easeInOut(clamp(ph / .6)), k = 1 - e, L = intro.offsetWidth;
+          desk.style.inset = (6 * k) + 'px ' + (6 * k) + 'px ' + (6 * k) + 'px ' + (L * k) + 'px';
+          desk.style.borderRadius = (14 * k) + 'px';
+          var fo = clamp(ph / .3);
+          intro.style.opacity = 1 - fo; intro.style.transform = 'translateX(' + (-48 * fo) + 'px)';
+          intro.style.visibility = fo >= 1 ? 'hidden' : '';
+          cap.style.opacity = clamp((ph - .62) / .14);
+          place();
+        } else {
+          desk.style.inset = ''; desk.style.borderRadius = ''; intro.style.opacity = ''; intro.style.transform = ''; intro.style.visibility = '';
+        }
+      }
+
+      // log: the timer counts with scroll and each line prints at its time
+      var pl = prog(log);
+      if (pl !== last.pl) {
+        last.pl = pl;
+        var n = LOG.length, f = clamp(pl / .9) * (n - 1), idx = Math.min(Math.floor(f), n - 2), fr = f - idx;
+        var t = f >= n - 1 ? LOG[n - 1].t : LOG[idx].t + (LOG[idx + 1].t - LOG[idx].t) * fr;
+        timer.textContent = fmt(t);
+        rows.forEach(function (r, i) { r.classList.toggle('on', f >= i - .001); });
+        var done = f >= n - 1;
+        lnotch.classList.toggle('off', done); timer.classList.toggle('done', done);
+        var a = LOG[idx].a;
+        if (a !== last.a) { last.a = a; lact.textContent = a; }
+      }
+
+      // seam: ink turns to paper block by block
+      var ps = prog(seam);
+      if (ps !== last.ps) { last.ps = ps; bl.forEach(function (b) { b.classList.toggle('on', ps > b.t); }); }
+    }
+    requestAnimationFrame(tick);
+  }
+  if (reduce) { rows.forEach(function (r) { r.classList.add('on'); }); timer.textContent = '0:31'; }
+  tick();
 </script>
 </body>
 </html>
