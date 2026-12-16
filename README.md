@@ -1,76 +1,116 @@
-# Notch
+<p align="center">
+  <img src="docs/assets/icon.svg" width="72" height="72" alt="">
+</p>
 
-**See when AI is using your computer.**
+<h1 align="center">Notch</h1>
 
-Notch adds a soft orange glow around your screen and a small black notch at the top whenever an AI agent takes over your mouse or keyboard. The notch shows what the agent is doing right now (clicking, typing, a shortcut, scrolling) and how long it has been working. When the agent stops, Notch fades away.
+<p align="center">
+  <b>See when AI is using your computer.</b><br>
+  A soft glow and a small notch appear whenever an AI agent takes over your mouse or keyboard.
+</p>
 
-It works with any agent (Claude computer use, ChatGPT agents, Gemini, open-source agents, PyAutoGUI scripts) because it doesn't plug into any of them.
+<p align="center">
+  <a href="https://github.com/Nikhil210206/Notch/releases/latest"><img src="https://img.shields.io/github/v/release/Nikhil210206/Notch?label=release&labelColor=0a0a0a&color=FF9F45" alt="Latest release"></a>
+  <img src="https://img.shields.io/badge/platform-Windows%20%7C%20macOS-262626?labelColor=0a0a0a" alt="Windows and macOS">
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/Nikhil210206/Notch?labelColor=0a0a0a&color=262626" alt="MIT license"></a>
+</p>
 
-**Website:** https://notch-phi-eight.vercel.app
+<p align="center">
+  <a href="https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-Windows.zip"><b>Download for Windows</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-macOS.zip"><b>Download for macOS</b></a>
+  &nbsp;·&nbsp;
+  <a href="https://notch-phi-eight.vercel.app">Website</a>
+</p>
+
+<br>
+
+<p align="center">
+  <img src="docs/assets/screenshot.png" alt="An AI agent picking a restaurant while Notch shows a soft orange glow around the screen and a black notch at the top that reads: AI is using your computer, Clicking, 0:18" width="100%">
+</p>
+
+## What it does
+
+AI agents can now take over your computer: they move the mouse, click and type for you. Notch makes that impossible to miss.
+
+- **A soft glow** around the edges of your screen while an agent is in control.
+- **A small black notch** at the top that says *AI is using your computer*, with what it's doing right now (clicking, typing, a shortcut, scrolling) and a timer.
+- **Fades away** 25 seconds after the agent's last action.
+
+It works with **any agent**, including Claude computer use, ChatGPT agents, Gemini, open-source agents and PyAutoGUI scripts, because it doesn't plug into any of them. It watches for the synthetic input every agent has to send.
 
 ## Download
 
-| | |
-|---|---|
-| Windows 10 and 11 | [Notch-Windows.zip](https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-Windows.zip) |
-| macOS 13 or later (Apple silicon and Intel) | [Notch-macOS.zip](https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-macOS.zip) |
+| Platform | Download | Requirements |
+|---|---|---|
+| Windows | [Notch-Windows.zip](https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-Windows.zip) | Windows 10 or 11 |
+| macOS | [Notch-macOS.zip](https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-macOS.zip) | macOS 13 or later, Apple silicon or Intel |
 
-**Windows:** unzip and open `Notch.exe`. If Windows says "Windows protected your PC", choose **More info**, then **Run anyway** (the app isn't code-signed yet). Notch lives in the system tray; right-click it and turn on **Start with Windows**.
+### Windows
 
-**macOS:** unzip and move Notch to Applications. The first time, open it from **System Settings > Privacy & Security > Open Anyway** (the app isn't notarized yet). Allow **Input Monitoring** when asked, then turn on **Open at Login** from the menu bar icon.
+1. Unzip `Notch-Windows.zip` anywhere and open `Notch.exe`.
+2. If Windows says *Windows protected your PC*, choose **More info**, then **Run anyway**. The app isn't code-signed yet.
+3. Notch lives in the system tray. Right-click it and turn on **Start with Windows**.
+
+### macOS
+
+1. Unzip `Notch-macOS.zip` and move **Notch** to Applications.
+2. The first time, open it from **System Settings › Privacy & Security › Open Anyway**. The app isn't notarized yet.
+3. Allow **Input Monitoring** when asked, then turn on **Open at Login** from the menu bar icon.
+
+## On a MacBook, it grows out of the real notch
+
+On MacBooks with a camera notch, Notch extends the notch itself: the waveform and timer sit on either side of the camera and the words appear just below it. On every other screen it draws its own notch.
+
+<p align="center">
+  <img src="docs/assets/notch-variants.png" alt="Left: the notch on Windows, reading AI is using your computer, Pressing Ctrl+S, 0:24. Right: on a MacBook the camera notch grows to show the waveform and timer beside the camera and the words below it." width="100%">
+</p>
 
 ## How it works
 
-AI agents control a computer the way any automation does: they send clicks and keystrokes through the operating system.
+AI agents control a computer the way any automation does: they send clicks and keystrokes through the operating system, and the system marks that input as synthetic.
 
-- **Windows** marks that input as *injected*. Notch watches system-wide input with low-level hooks and reacts only to injected events.
-- **macOS** records which process posted each event. Events from your keyboard and trackpad carry no process. Notch listens with a listen-only event tap and reacts only to events another app posted.
+- **Windows** marks it as *injected*. Notch watches input with low-level mouse and keyboard hooks and reacts only to injected events.
+- **macOS** records which process posted each event. Your keyboard and trackpad have none. Notch listens with a listen-only event tap and reacts only to events another app posted.
 
-While an agent is active, Notch shows:
+The overlay stays out of the way:
 
-- a soft glow around the edges of the screen
-- a black notch at the top center with a small waveform, the text *AI is using your computer*, the current action and a timer
-
-On a MacBook with a camera notch, the overlay grows out of the real notch: the waveform and timer sit beside the camera and the words sit just below it.
-
-The overlay never gets in the way:
-
-- clicks pass straight through it
-- the notch fades out when your pointer comes near it
-- it's excluded from screen capture, so agents don't see it in their screenshots
-- it fades out 25 seconds after the last agent action
+- Clicks pass straight through it.
+- The notch fades when your pointer comes near it.
+- It's left out of screen captures, so agents don't see it in their screenshots.
 
 ## Privacy
 
-- Notch never stores what you type. For typing it keeps a count ("Typing · 42 characters"); for shortcuts it keeps the key names ("Ctrl+S").
-- Your own input is ignored beyond the system's "synthetic" flag.
-- No network requests, no telemetry, no account.
-- Each app is one source file: [`windows/Notch.cs`](windows/Notch.cs) and [`macos/Notch.swift`](macos/Notch.swift).
+- **Nothing you type is stored.** Typing becomes a count (*Typing · 42 characters*); shortcuts keep only their key names (*Ctrl+S*).
+- **No network, no account, no telemetry.** Notch never connects to the internet.
+- **Small enough to read.** Each app is a single source file: [`windows/Notch.cs`](windows/Notch.cs) and [`macos/Notch.swift`](macos/Notch.swift).
 
 ## Settings
 
-Optional. Create `settings.json` in `%APPDATA%\Notch` (Windows) or `~/Library/Application Support/Notch` (macOS), then restart Notch:
+Optional. Create `settings.json` in `%APPDATA%\Notch` on Windows or `~/Library/Application Support/Notch` on macOS, then restart Notch:
 
 ```json
 { "label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25 }
 ```
 
+You can pause Notch for an hour, show a preview or quit it from the tray icon (Windows) or the menu bar icon (macOS).
+
 ## Good to know
 
-- Anything that sends synthetic input lights it up too: remote-desktop tools, macro apps, a password manager's auto-type. Keep-awake tools that press hidden keys (F13 to F24) are ignored, and pointer movement alone never starts it.
-- Agents that act only in the background (through accessibility controls or an API, without moving the mouse or typing) don't trigger it.
-- The overlay appears on the main display.
-- On recent macOS versions, some screen-capture methods may still include the overlay.
+- **Other tools can light it up.** Anything that sends synthetic input will: remote-desktop tools, macro apps, a password manager's auto-type. Keep-awake tools that press hidden keys (F13 to F24) are ignored, and pointer movement alone never starts it.
+- **Background-only agents don't trigger it.** Agents that act only through accessibility controls or an API, without moving the mouse or typing, send no synthetic input.
+- **Main display only.** The overlay appears on the main display.
+- **macOS screen capture.** On recent macOS versions, some screen-capture methods may still include the overlay.
 
 ## Build from source
 
-**Windows** uses the C# compiler that ships with Windows (.NET Framework 4.8), so nothing needs installing:
+**Windows** uses the C# compiler that comes with Windows (.NET Framework 4.8), so there's nothing to install:
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File windows\build.ps1
 ```
 
-Output: `windows\dist\Notch.exe`. Try it with `Notch.exe --demo`.
+This creates `windows\dist\Notch.exe`. Try it with `Notch.exe --demo`.
 
 **macOS** needs the Xcode command line tools (`xcode-select --install`):
 
@@ -78,18 +118,18 @@ Output: `windows\dist\Notch.exe`. Try it with `Notch.exe --demo`.
 ./macos/build.sh
 ```
 
-Output: `macos/dist/Notch.app` and `macos/dist/Notch-macOS.zip`. Try it with `open macos/dist/Notch.app --args --demo`.
+This creates `macos/dist/Notch.app` and `macos/dist/Notch-macOS.zip`. Try it with `open macos/dist/Notch.app --args --demo`.
 
 ## Releasing
 
-Every push builds both apps with GitHub Actions. Pushing a version tag also publishes a release with the two downloads the website links to:
+Every push builds both apps with GitHub Actions. Pushing a version tag also publishes a release with the two downloads:
 
 ```bash
-git tag v1.0.0
-git push origin v1.0.0
+git tag v1.0.1
+git push origin v1.0.1
 ```
 
-The website is the `docs/` folder. Vercel deploys it on every push to `main`.
+The website is the [`docs/`](docs) folder. Vercel deploys it on every push to `main`.
 
 ## License
 
