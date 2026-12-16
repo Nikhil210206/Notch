@@ -1,0 +1,60 @@
+name: Build and release
+
+# Every push and pull request builds both apps.
+# Pushing a tag like v1.0.0 also publishes a GitHub release with the downloads
+# the website links to (releases/latest/download/Notch-Windows.zip and Notch-macOS.zip).
+
+on:
+  push:
+    branches: [main]
+    tags: ['v*']
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Notch.exe
+        shell: pwsh
+        run: powershell -NoProfile -ExecutionPolicy Bypass -File windows/build.ps1
+      - name: Package
+        shell: pwsh
+        run: |
+          New-Item -ItemType Directory -Force out | Out-Null
+          Compress-Archive -Path windows/dist/Notch.exe -DestinationPath out/Notch-Windows.zip -Force
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notch-Windows
+          path: out/Notch-Windows.zip
+
+  macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Build Notch.app
+        run: bash macos/build.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: Notch-macOS
+          path: macos/dist/Notch-macOS.zip
+
+  release:
+    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [windows, macos]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: assets
+          merge-multiple: true
+      - name: Publish the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "$GITHUB_REF_NAME" assets/Notch-Windows.zip assets/Notch-macOS.zip \
+            --repo "$GITHUB_REPOSITORY" --title "Notch $GITHUB_REF_NAME" --generate-notes

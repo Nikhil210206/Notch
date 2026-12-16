@@ -1,0 +1,4 @@
+windows/dist/
+macos/dist/
+.DS_Store
+Thumbs.db
