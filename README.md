@@ -6,7 +6,7 @@ Notch adds a soft orange glow around your screen and a small black notch at the 
 
 It works with any agent (Claude computer use, ChatGPT agents, Gemini, open-source agents, PyAutoGUI scripts) because it doesn't plug into any of them.
 
-**Website:** https://nikhil210206.github.io/Notch/
+**Website:** https://notch-phi-eight.vercel.app
 
 ## Download
 
@@ -89,7 +89,7 @@ git tag v1.0.0
 git push origin v1.0.0
 ```
 
-The website is the `docs/` folder, served by GitHub Pages.
+The website is the `docs/` folder. Vercel deploys it on every push to `main`.
 
 ## License
 
