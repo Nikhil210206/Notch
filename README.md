@@ -54,8 +54,18 @@ It works with **any agent**, including Claude computer use, ChatGPT agents, Gemi
 
 ### macOS
 
+The quickest way is to paste this into Terminal. It installs Notch in Applications and opens it, and macOS won't block it:
+
+```bash
+curl -fsSL https://notch-phi-eight.vercel.app/install.sh | bash
+```
+
+Allow **Input Monitoring** when asked, then turn on **Open at Login** from the menu bar icon. The script is [`docs/install.sh`](docs/install.sh) if you'd like to read it first.
+
+Or download the app yourself:
+
 1. Unzip `Notch-macOS.zip` and move **Notch** to Applications.
-2. The first time, open it from **System Settings › Privacy & Security › Open Anyway**. The app isn't notarized yet.
+2. Open it. macOS blocks it the first time because the app isn't notarized by Apple yet: go to **System Settings › Privacy & Security** and click **Open Anyway**.
 3. Allow **Input Monitoring** when asked, then turn on **Open at Login** from the menu bar icon.
 
 ## On a MacBook, it stretches out of the real notch

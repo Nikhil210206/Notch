@@ -196,6 +196,13 @@
   .os li { counter-increment: s; display: grid; grid-template-columns: 30px 1fr; color: var(--gray); font-size: 15px; }
   .os li::before { content: counter(s, decimal-leading-zero); font: 12px/1.9 var(--mono); color: var(--dim); }
   .os li b { color: var(--text); font-weight: 600; }
+  .os .lead { font-size: 15px; font-weight: 600; color: var(--text); margin: 0 0 10px; }
+  .cmd { display: flex; align-items: center; gap: 10px; background: #0d0d0d; border-radius: 12px; padding: 8px 8px 8px 14px; box-shadow: inset 0 0 0 1px var(--line); }
+  .cmd code { flex: 1; min-width: 0; overflow-x: auto; white-space: nowrap; background: none; padding: 4px 0; font-size: 12px; letter-spacing: -.01em; color: #e6e6e4; scrollbar-width: none; }
+  .copy { flex: none; height: 32px; padding: 0 16px; border: 0; border-radius: 999px; background: #f5f5f4; color: #0a0a0a; font: 500 13px var(--sans); cursor: pointer; }
+  .copy:hover { background: #fff; }
+  .os .note { font-size: 14px; color: var(--gray); margin: 10px 0 26px; }
+  .os .or { font: 12px var(--mono); color: var(--dim); margin: 0 0 14px; text-transform: uppercase; letter-spacing: .06em; }
   code { font-family: var(--mono); font-size: .86em; background: var(--raise-2); border-radius: 6px; padding: 2px 6px; color: #d5d8d6; }
 
   .faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); gap: 60px; }
@@ -408,9 +415,13 @@
       <div class="os">
         <h3><svg><use href="#i-apple"/></svg>macOS</h3>
         <p class="req">macOS 13 or later &middot; Apple silicon and Intel</p>
+        <p class="lead">Fastest: paste this into Terminal</p>
+        <div class="cmd"><code id="mac-cmd">curl -fsSL https://notch-phi-eight.vercel.app/install.sh | bash</code><button class="copy" type="button" data-copy="mac-cmd">Copy</button></div>
+        <p class="note">It installs Notch in Applications and opens it, and macOS won't block it. Allow Input Monitoring when asked.</p>
+        <p class="or">Or download the app</p>
         <ol>
           <li><span><b>Download</b> Notch-macOS.zip, unzip it and move Notch to Applications.</span></li>
-          <li><span><b>Open it once</b> from System Settings, Privacy and Security, Open Anyway. The app isn't notarized yet.</span></li>
+          <li><span><b>Open it once</b> from System Settings &rsaquo; Privacy &amp; Security &rsaquo; <b>Open Anyway</b>. macOS blocks it at first because the app isn't notarized by Apple yet.</span></li>
           <li><span><b>Allow Input Monitoring</b> when asked, then turn on Open at Login from the menu bar icon.</span></li>
         </ol>
         <a class="pill light" href="https://github.com/Nikhil210206/Notch/releases/latest/download/Notch-macOS.zip"><svg><use href="#i-down"/></svg>Download for macOS</a>
@@ -470,12 +481,21 @@
     var other = document.getElementById('other');
     if (mac || win) {
       document.querySelectorAll('[data-download]').forEach(function (a) { a.href = REPO + (mac ? 'Notch-macOS.zip' : 'Notch-Windows.zip'); });
-      other.innerHTML = mac ? 'For macOS 13 or later. Also on <a href="' + REPO + 'Notch-Windows.zip">Windows</a>.'
+      other.innerHTML = mac ? 'For macOS 13 or later. Or <a href="#install">install it from Terminal</a>. Also on <a href="' + REPO + 'Notch-Windows.zip">Windows</a>.'
                             : 'For Windows 10 and 11. Also on <a href="' + REPO + 'Notch-macOS.zip">macOS</a>.';
     } else {
       other.innerHTML = 'For <a href="' + REPO + 'Notch-Windows.zip">Windows</a> and <a href="' + REPO + 'Notch-macOS.zip">macOS</a>.';
     }
   })();
+
+  // Copy buttons.
+  document.querySelectorAll('[data-copy]').forEach(function (b) {
+    b.addEventListener('click', function () {
+      var text = document.getElementById(b.getAttribute('data-copy')).textContent;
+      var done = function () { b.textContent = 'Copied'; setTimeout(function () { b.textContent = 'Copy'; }, 1600); };
+      if (navigator.clipboard) navigator.clipboard.writeText(text).then(done, function () {});
+    });
+  });
 
   // The nav slides in once the hero is behind you.
   var nav = document.getElementById('nav');
