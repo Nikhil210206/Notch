@@ -390,9 +390,9 @@
         <p>It's left out of screen captures and clicks pass straight through it, so the agent sees and uses your screen as it is.</p>
       </div>
       <div class="tile">
-        <div class="vis"><div class="counter">0 characters stored<small>no network &middot; no account &middot; no telemetry</small></div></div>
+        <div class="vis"><div class="counter">0 characters stored<small>no account &middot; no telemetry &middot; no tracking</small></div></div>
         <h3>Private by design</h3>
-        <p>It only checks whether input is synthetic. Typing becomes a count, never text, and nothing leaves your computer.</p>
+        <p>It only checks whether input is synthetic. Typing becomes a count, never text. Its only network use is a daily check for a new version.</p>
       </div>
     </div>
   </div>
@@ -440,7 +440,8 @@
       <details><summary>Can the agent see the glow in its screenshots?</summary><p>No. Notch asks the system to leave its overlay out of screen captures, so agents see your screen exactly as it is. On recent macOS versions some capture methods may still include it.</p></details>
       <details><summary>What else can make it light up?</summary><p>Anything that sends synthetic input: remote-desktop tools, macro apps, or a password manager's auto-type. Keep-awake tools that tap hidden keys are ignored, and pointer movement alone never starts it.</p></details>
       <details><summary>Which agents won't trigger it?</summary><p>Agents that only work in the background, through an app's accessibility controls or an API, without moving the mouse or typing.</p></details>
-      <details><summary>Can I change the text or the colour?</summary><p>Yes. Create <code>settings.json</code> in <code>%APPDATA%\Notch</code> on Windows or <code>~/Library/Application Support/Notch</code> on a Mac with <code>{"label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25}</code>, then restart Notch.</p></details>
+      <details><summary>Can I change the text or the colour?</summary><p>Yes. Create <code>settings.json</code> in <code>%APPDATA%\Notch</code> on Windows or <code>~/Library/Application Support/Notch</code> on a Mac with <code>{"label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25, "checkForUpdates": true}</code>, then restart Notch.</p></details>
+      <details><summary>How do I get new versions?</summary><p>Notch checks once a day. When a new version is out, "Update to Notch" appears in its tray or menu bar menu and you get one notification; clicking it installs the update and restarts Notch. The check only asks GitHub for the newest version number. Turn it off with <code>"checkForUpdates": false</code> in settings.json.</p></details>
       <details><summary>How do I pause or quit it?</summary><p>From the tray icon on Windows or the menu bar icon on a Mac: Pause for 1 hour, Show a preview, or Quit Notch.</p></details>
     </div>
   </div>

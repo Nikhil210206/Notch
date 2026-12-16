@@ -92,7 +92,7 @@ The overlay stays out of the way:
 ## Privacy
 
 - **Nothing you type is stored.** Typing becomes a count (*Typing · 42 characters*); shortcuts keep only their key names (*Ctrl+S*).
-- **No network, no account, no telemetry.** Notch never connects to the internet.
+- **No account, no telemetry.** Notch's only network use is a daily check for a new version (see [Updates](#updates)). Nothing about you or what you type is sent.
 - **Small enough to read.** Each app is a single source file: [`windows/Notch.cs`](windows/Notch.cs) and [`macos/Notch.swift`](macos/Notch.swift).
 
 ## Settings
@@ -100,10 +100,22 @@ The overlay stays out of the way:
 Optional. Create `settings.json` in `%APPDATA%\Notch` on Windows or `~/Library/Application Support/Notch` on macOS, then restart Notch:
 
 ```json
-{ "label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25 }
+{ "label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25, "checkForUpdates": true }
 ```
 
 You can pause Notch for an hour, show a preview or quit it from the tray icon (Windows) or the menu bar icon (macOS).
+
+## Updates
+
+Once a day, Notch asks GitHub which release is the newest. It only reads where GitHub's "latest release" link points, so nothing about you or your computer is sent. When a newer version is out:
+
+- **Update to Notch X** appears at the top of the tray or menu bar menu (on a Mac, with a small orange dot by the icon),
+- you get one notification for that version,
+- and clicking either downloads the new version, swaps it in and restarts Notch.
+
+You can also choose **Check for Updates…** from the menu at any time, or run Notch with `--update` to check and install straight away. To turn off the daily check, set `"checkForUpdates": false` in `settings.json`.
+
+On a Mac, macOS may ask you to allow Input Monitoring again after an update. If agent typing stops showing, turn Notch off and on in **System Settings › Privacy & Security › Input Monitoring**.
 
 ## Good to know
 
@@ -132,11 +144,11 @@ This creates `macos/dist/Notch.app` and `macos/dist/Notch-macOS.zip`. Try it wit
 
 ## Releasing
 
-Every push builds both apps with GitHub Actions. Pushing a version tag also publishes a release with the two downloads:
+Every push builds both apps with GitHub Actions. To publish a new version, set the number in [`VERSION`](VERSION), commit, then push a matching tag. GitHub builds both apps with that version and publishes a release with the two downloads, and copies people already have will offer the update within a day:
 
 ```bash
-git tag v1.0.1
-git push origin v1.0.1
+git tag v1.0.2
+git push origin v1.0.2
 ```
 
 The website is the [`docs/`](docs) folder. Vercel deploys it on every push to `main`.

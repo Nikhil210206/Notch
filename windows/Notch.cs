@@ -16,6 +16,7 @@ using System;
 using System.Collections.Generic;
 using System.Diagnostics;
 using System.IO;
+using System.Net;
 using System.Runtime.InteropServices;
 using System.Threading;
 using System.Windows;
@@ -33,8 +34,7 @@ using ShapePath = System.Windows.Shapes.Path;
 [assembly: System.Reflection.AssemblyTitle("Notch")]
 [assembly: System.Reflection.AssemblyDescription("Shows when an AI agent is controlling your computer")]
 [assembly: System.Reflection.AssemblyProduct("Notch")]
-[assembly: System.Reflection.AssemblyVersion("1.0.0.0")]
-[assembly: System.Reflection.AssemblyFileVersion("1.0.0.0")]
+// The version attributes and BuildInfo.Version come from build.ps1, which reads ../VERSION.
 
 namespace Notch
 {
@@ -367,6 +367,82 @@ namespace Notch
         }
     }
 
+    /// <summary>
+    /// Finds out whether a newer Notch is out, and installs it. This is Notch's only network use:
+    /// it asks GitHub where "latest release" points and reads the version from the answer.
+    /// Nothing about you or what you type is sent.
+    /// </summary>
+    internal static class Updater
+    {
+        const string Repo = "https://github.com/Nikhil210206/Notch";
+
+        /// <summary>This copy's path, read at start, before an update renames the file.</summary>
+        public static readonly string ExePath = Process.GetCurrentProcess().MainModule.FileName;
+
+        public static string Current { get { return BuildInfo.Version; } }
+
+        /// <summary>The newest released version, such as "1.0.2", or null if there is none.</summary>
+        public static string Latest()
+        {
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            var request = (HttpWebRequest)WebRequest.Create(Repo + "/releases/latest");
+            request.Method = "HEAD";
+            request.AllowAutoRedirect = false; // the redirect itself is the answer: .../releases/tag/v1.0.2
+            request.UserAgent = "Notch/" + Current;
+            request.Timeout = 15000;
+            using (var response = (HttpWebResponse)request.GetResponse())
+            {
+                string location = response.Headers["Location"] ?? "";
+                int at = location.LastIndexOf("/tag/v", StringComparison.Ordinal);
+                return at < 0 ? null : location.Substring(at + 6);
+            }
+        }
+
+        public static bool IsNewer(string version)
+        {
+            Version a, b;
+            return version != null && Version.TryParse(version, out a) && Version.TryParse(Current, out b) && a > b;
+        }
+
+        /// <summary>Downloads a release and puts it in place of this copy. Throws if anything fails.</summary>
+        public static void Install(string version)
+        {
+            string work = System.IO.Path.Combine(System.IO.Path.GetTempPath(), "NotchUpdate");
+            if (Directory.Exists(work)) Directory.Delete(work, true);
+            Directory.CreateDirectory(work);
+            string zip = System.IO.Path.Combine(work, "Notch-Windows.zip");
+            ServicePointManager.SecurityProtocol |= SecurityProtocolType.Tls12;
+            using (var web = new WebClient())
+            {
+                web.Headers[HttpRequestHeader.UserAgent] = "Notch/" + Current;
+                web.DownloadFile(Repo + "/releases/download/v" + version + "/Notch-Windows.zip", zip);
+            }
+            string unpacked = System.IO.Path.Combine(work, "new");
+            System.IO.Compression.ZipFile.ExtractToDirectory(zip, unpacked);
+            string fresh = System.IO.Path.Combine(unpacked, "Notch.exe");
+            if (!File.Exists(fresh)) throw new IOException("The download has no Notch.exe.");
+
+            // A running program can't be overwritten, but it can be renamed out of the way.
+            string old = ExePath + ".old";
+            if (File.Exists(old)) File.Delete(old);
+            File.Move(ExePath, old);
+            try { File.Copy(fresh, ExePath); }
+            catch { File.Move(old, ExePath); throw; }
+            try { Directory.Delete(work, true); } catch { }
+        }
+
+        /// <summary>Removes the copy the last update left behind.</summary>
+        public static void CleanUp()
+        {
+            try
+            {
+                string old = ExePath + ".old";
+                if (File.Exists(old)) File.Delete(old);
+            }
+            catch { }
+        }
+    }
+
     /// <summary>The frame, the notch, the tray icon and the loop that ties them to the watcher.</summary>
     internal sealed class NotchApp
     {
@@ -386,8 +462,11 @@ namespace Notch
 
         readonly Application app;
         readonly InputWatcher watcher = new InputWatcher();
-        readonly bool capturable, quiet, demoAtStart;
+        readonly bool capturable, quiet, demoAtStart, updatedAtStart, updateAtStart;
         readonly double exitAfter;
+        bool checkForUpdates = true, updating, balloonIsUpdate;
+        string updateVersion; // a newer version, once one is found
+        DispatcherTimer updateTimer;
 
         string label = "AI is using your computer";
         Color accent = Color.FromRgb(0xFF, 0x9F, 0x45);
@@ -410,7 +489,7 @@ namespace Notch
         double dpiScale = 1;
 
         WinForms.NotifyIcon tray;
-        WinForms.ToolStripMenuItem statusItem, pauseItem, startupItem;
+        WinForms.ToolStripMenuItem statusItem, pauseItem, startupItem, updateItem;
 
         public NotchApp(Application app, string[] args)
         {
@@ -419,6 +498,8 @@ namespace Notch
             capturable = list.Contains("--capturable");
             quiet = list.Contains("--quiet");
             demoAtStart = list.Contains("--demo");
+            updatedAtStart = list.Contains("--updated");
+            updateAtStart = list.Contains("--update"); // check now, and install a newer version straight away
             int i = list.IndexOf("--exit-after");
             if (i >= 0 && i + 1 < list.Count) double.TryParse(list[i + 1], out exitAfter);
             LoadSettings();
@@ -454,6 +535,17 @@ namespace Notch
                 stop.Start();
             }
             Welcome();
+
+            Updater.CleanUp();
+            if (updatedAtStart) Balloon("Notch is up to date", "Updated to version " + Updater.Current + ".", false);
+            if (updateAtStart) CheckForUpdates(true);
+            else if (checkForUpdates)
+            {
+                // First check a minute after start, then once a day.
+                updateTimer = new DispatcherTimer { Interval = TimeSpan.FromMinutes(1) };
+                updateTimer.Tick += (s, e) => { updateTimer.Interval = TimeSpan.FromHours(24); CheckForUpdates(false); };
+                updateTimer.Start();
+            }
         }
 
         // ----- the frame and the notch -----
@@ -779,16 +871,114 @@ namespace Notch
             pauseItem = new WinForms.ToolStripMenuItem("Pause for 1 hour", null, (s, e) => TogglePause());
             startupItem = new WinForms.ToolStripMenuItem("Start with Windows", null, (s, e) => ToggleStartup());
             startupItem.Checked = StartsWithWindows();
-            var about = new WinForms.ToolStripMenuItem("About Notch", null, (s, e) => OpenUrl(Homepage));
+            updateItem = new WinForms.ToolStripMenuItem("Update", null, (s, e) => InstallUpdate()) { Visible = false };
+            updateItem.Font = new Gdi.Font(updateItem.Font, Gdi.FontStyle.Bold);
+            var check = new WinForms.ToolStripMenuItem("Check for Updates…", null, (s, e) => CheckForUpdates(true));
+            var about = new WinForms.ToolStripMenuItem("About Notch " + Updater.Current, null, (s, e) => OpenUrl(Homepage));
             var quit = new WinForms.ToolStripMenuItem("Quit Notch", null, (s, e) => Quit());
             menu.Items.AddRange(new WinForms.ToolStripItem[]
             {
-                statusItem, new WinForms.ToolStripSeparator(), preview, pauseItem, startupItem,
-                new WinForms.ToolStripSeparator(), about, quit
+                updateItem, statusItem, new WinForms.ToolStripSeparator(), preview, pauseItem, startupItem,
+                new WinForms.ToolStripSeparator(), check, about, quit
             });
             tray.ContextMenuStrip = menu;
             tray.DoubleClick += (s, e) => StartDemo();
+            tray.BalloonTipClicked += (s, e) => { if (balloonIsUpdate) InstallUpdate(); };
             tray.Visible = true;
+        }
+
+        void Balloon(string title, string text, bool isUpdate)
+        {
+            balloonIsUpdate = isUpdate;
+            tray.ShowBalloonTip(8000, title, text, WinForms.ToolTipIcon.None);
+        }
+
+        // ----- updates -----
+
+        void CheckForUpdates(bool manual)
+        {
+            var t = new Thread(() =>
+            {
+                string latest = null;
+                try { latest = Updater.Latest(); }
+                catch (Exception ex) { Log("Update check: " + ex.Message); }
+                app.Dispatcher.BeginInvoke(new Action(() => OnUpdateChecked(latest, manual)));
+            });
+            t.IsBackground = true;
+            t.Start();
+        }
+
+        void OnUpdateChecked(string latest, bool manual)
+        {
+            if (Updater.IsNewer(latest))
+            {
+                updateVersion = latest;
+                if (!updating)
+                {
+                    updateItem.Text = "Update to Notch " + latest;
+                    updateItem.Visible = true;
+                }
+                tray.Text = "Notch: version " + latest + " is available";
+                if (updateAtStart) { InstallUpdate(); return; }
+                // Tell people once per version; the menu item stays until they update.
+                if (manual || FirstTimeToldAbout(latest))
+                    Balloon("Notch " + latest + " is available", "Click here to update. Notch restarts in a few seconds.", true);
+            }
+            else if (manual)
+            {
+                if (latest == null) Balloon("Couldn't check for updates", "Notch couldn't reach GitHub. Check your connection and try again.", false);
+                else Balloon("Notch is up to date", "You have the newest version, " + Updater.Current + ".", false);
+            }
+        }
+
+        static bool FirstTimeToldAbout(string version)
+        {
+            try
+            {
+                string file = System.IO.Path.Combine(DataDir, "update-notified");
+                if (File.Exists(file) && File.ReadAllText(file).Trim() == version) return false;
+                Directory.CreateDirectory(DataDir);
+                File.WriteAllText(file, version);
+            }
+            catch (Exception ex) { Log(ex.ToString()); }
+            return true;
+        }
+
+        void InstallUpdate()
+        {
+            if (updating || updateVersion == null) return;
+            updating = true;
+            string version = updateVersion;
+            updateItem.Text = "Updating to " + version + "…";
+            updateItem.Enabled = false;
+            var t = new Thread(() =>
+            {
+                Exception error = null;
+                try { Updater.Install(version); }
+                catch (Exception ex) { error = ex; }
+                app.Dispatcher.BeginInvoke(new Action(() =>
+                {
+                    if (error == null)
+                    {
+                        try
+                        {
+                            // The new copy waits for this one to quit, then takes over.
+                            Process.Start(new ProcessStartInfo(Updater.ExePath, "--updated --quiet") { UseShellExecute = false });
+                            Quit();
+                            return;
+                        }
+                        catch (Exception ex) { error = ex; }
+                    }
+                    Log("Update: " + error);
+                    updating = false;
+                    updateItem.Text = "Update to Notch " + version;
+                    updateItem.Enabled = true;
+                    Balloon("Couldn't update Notch", "Opening the download page so you can update it yourself.", false);
+                    OpenUrl(Homepage + "/releases/latest");
+                }));
+            });
+            t.IsBackground = true;
+            t.Start();
         }
 
         void Welcome()
@@ -800,9 +990,9 @@ namespace Notch
                 if (File.Exists(marker)) return;
                 Directory.CreateDirectory(DataDir);
                 File.WriteAllText(marker, DateTime.UtcNow.ToString("o"));
-                tray.ShowBalloonTip(6000, "Notch is running",
+                Balloon("Notch is running",
                     "It lights up when an AI agent takes over your mouse or keyboard. Right-click the tray icon for options.",
-                    WinForms.ToolTipIcon.None);
+                    false);
             }
             catch (Exception ex) { Log(ex.ToString()); }
         }
@@ -885,7 +1075,7 @@ namespace Notch
         void LoadSettings()
         {
             // Optional: %APPDATA%\Notch\settings.json
-            // { "label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25 }
+            // { "label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25, "checkForUpdates": true }
             try
             {
                 string file = System.IO.Path.Combine(DataDir, "settings.json");
@@ -896,6 +1086,7 @@ namespace Notch
                 if (values.TryGetValue("label", out v) && v is string && ((string)v).Trim().Length > 0) label = ((string)v).Trim();
                 if (values.TryGetValue("accent", out v) && v is string) accent = (Color)ColorConverter.ConvertFromString((string)v);
                 if (values.TryGetValue("idleSeconds", out v)) watcher.IdleMs = (long)(Convert.ToDouble(v) * 1000);
+                if (values.TryGetValue("checkForUpdates", out v) && v is bool) checkForUpdates = (bool)v;
             }
             catch (Exception ex) { Log("settings.json: " + ex.Message); }
         }
@@ -1022,6 +1213,12 @@ namespace Notch
             bool first;
             using (var mutex = new Mutex(true, @"Local\NotchAgentOverlay", out first))
             {
+                // Right after an update the old copy may still be closing: wait for it.
+                if (!first && Array.IndexOf(args, "--updated") >= 0)
+                {
+                    try { first = mutex.WaitOne(TimeSpan.FromSeconds(15)); }
+                    catch (AbandonedMutexException) { first = true; }
+                }
                 if (!first)
                 {
                     try { using (var signal = EventWaitHandle.OpenExisting(@"Local\NotchShowPreview")) signal.Set(); }

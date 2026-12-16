@@ -16,6 +16,7 @@
 import AppKit
 import SwiftUI
 import ServiceManagement
+import UserNotifications
 
 let accentDefault = NSColor(srgbRed: 1.0, green: 0x9F / 255.0, blue: 0x45 / 255.0, alpha: 1)
 let homepage = URL(string: "https://github.com/Nikhil210206/Notch")!
@@ -29,9 +30,10 @@ struct Settings {
     var label = "AI is using your computer"
     var accent = accentDefault
     var idleMs: Double = 25000
+    var checkForUpdates = true
 
     /// Optional: ~/Library/Application Support/Notch/settings.json
-    /// { "label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25 }
+    /// { "label": "AI is using your computer", "accent": "#FF9F45", "idleSeconds": 25, "checkForUpdates": true }
     static func load() -> Settings {
         var s = Settings()
         let url = FileManager.default.urls(for: .applicationSupportDirectory, in: .userDomainMask)[0]
@@ -43,6 +45,7 @@ struct Settings {
         }
         if let hex = json["accent"] as? String, let color = colorFromHex(hex) { s.accent = color }
         if let idle = json["idleSeconds"] as? Double { s.idleMs = idle * 1000 }
+        if let check = json["checkForUpdates"] as? Bool { s.checkForUpdates = check }
         return s
     }
 
@@ -482,9 +485,91 @@ final class OverlayWindow: NSWindow {
     override var canBecomeMain: Bool { false }
 }
 
+// MARK: - Updates
+
+/// Finds out whether a newer Notch is out, and installs it. This is Notch's only network use:
+/// it asks GitHub where "latest release" points and reads the version from the answer.
+/// Nothing about you or what you type is sent.
+enum Updater {
+    static let repo = "https://github.com/Nikhil210206/Notch"
+    static let current = Bundle.main.infoDictionary?["CFBundleShortVersionString"] as? String ?? "0"
+
+    /// The newest released version, such as "1.0.2", or nil if GitHub couldn't be asked.
+    /// Calls back on the main thread.
+    static func latest(_ done: @escaping (String?) -> Void) {
+        var request = URLRequest(url: URL(string: repo + "/releases/latest")!, timeoutInterval: 15)
+        request.httpMethod = "HEAD"
+        request.setValue("Notch/\(current)", forHTTPHeaderField: "User-Agent")
+        URLSession.shared.dataTask(with: request) { _, response, _ in
+            // GitHub redirects to the release's own page, which ends in its tag: .../releases/tag/v1.0.2
+            let url = response?.url?.absoluteString ?? ""
+            let version = url.range(of: "/tag/v").map { String(url[$0.upperBound...]) }
+            DispatchQueue.main.async { done(version) }
+        }.resume()
+    }
+
+    static func isNewer(_ version: String?) -> Bool {
+        guard let version = version else { return false }
+        return version.compare(current, options: .numeric) == .orderedDescending
+    }
+
+    /// Downloads a release, puts it in place of this copy and reopens Notch.
+    /// Calls back on the main thread with the reason if that fails.
+    static func install(_ version: String, failed: @escaping (String) -> Void) {
+        let url = URL(string: "\(repo)/releases/download/v\(version)/Notch-macOS.zip")!
+        URLSession.shared.downloadTask(with: url) { file, response, error in
+            do {
+                guard let file = file, (response as? HTTPURLResponse)?.statusCode == 200 else {
+                    throw UpdateError(error?.localizedDescription ?? "The download failed.")
+                }
+                let fm = FileManager.default
+                let work = fm.temporaryDirectory.appendingPathComponent("NotchUpdate-\(UUID().uuidString)")
+                try fm.createDirectory(at: work, withIntermediateDirectories: true)
+                let zip = work.appendingPathComponent("Notch.zip")
+                try fm.moveItem(at: file, to: zip)
+                try run("/usr/bin/ditto", "-x", "-k", zip.path, work.path)
+                let fresh = work.appendingPathComponent("Notch.app")
+                guard fm.fileExists(atPath: fresh.appendingPathComponent("Contents/MacOS/Notch").path) else {
+                    throw UpdateError("The download has no Notch.app.")
+                }
+                _ = try? run("/usr/bin/xattr", "-dr", "com.apple.quarantine", fresh.path)
+                let app = Bundle.main.bundleURL
+                _ = try fm.replaceItemAt(app, withItemAt: fresh)
+                DispatchQueue.main.async { relaunch(app) }
+            } catch {
+                DispatchQueue.main.async { failed(error.localizedDescription) }
+            }
+        }.resume()
+    }
+
+    /// Waits for this copy to quit, then opens the new one.
+    private static func relaunch(_ app: URL) {
+        let shell = Process()
+        shell.executableURL = URL(fileURLWithPath: "/bin/sh")
+        shell.arguments = ["-c", "while kill -0 \"$1\" 2>/dev/null; do sleep 0.2; done; open \"$2\" --args --updated",
+                           "sh", "\(ProcessInfo.processInfo.processIdentifier)", app.path]
+        try? shell.run()
+        NSApp.terminate(nil)
+    }
+
+    private static func run(_ tool: String, _ args: String...) throws {
+        let process = Process()
+        process.executableURL = URL(fileURLWithPath: tool)
+        process.arguments = args
+        try process.run()
+        process.waitUntilExit()
+        if process.terminationStatus != 0 { throw UpdateError("\(tool) failed.") }
+    }
+}
+
+struct UpdateError: LocalizedError {
+    let errorDescription: String?
+    init(_ text: String) { errorDescription = text }
+}
+
 // MARK: - App
 
-final class AppDelegate: NSObject, NSApplicationDelegate {
+final class AppDelegate: NSObject, NSApplicationDelegate, UNUserNotificationCenterDelegate {
     private let settings = Settings.load()
     private let watcher = InputWatcher()
     private lazy var model = OverlayModel(settings: settings)
@@ -501,6 +586,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var demoUntil: Double = -1
     private var pauseUntil: Double = -1
     private var keyboardAllowed = false
+    private var updateItem: NSMenuItem!
+    private var updateVersion: String?   // a newer version, once one is found
+    private var updating = false
+    private var updateTimer: Timer?
 
     private let demoSteps = ["Clicking", "Typing \u{00B7} 42 characters", "Pressing \u{2318}S",
                              "Scrolling down", "Double-clicking", "Thinking\u{2026}"]
@@ -521,6 +610,120 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         DistributedNotificationCenter.default().addObserver(forName: previewNotification, object: nil,
                                                             queue: .main) { [weak self] _ in self?.preview() }
         if CommandLine.arguments.contains("--demo") { preview() }
+
+        UNUserNotificationCenter.current().delegate = self
+        if CommandLine.arguments.contains("--updated") {
+            notify("Notch is up to date",
+                   keyboardAllowed ? "Updated to version \(Updater.current)."
+                       : "Updated to version \(Updater.current). If agent typing doesn't show, turn Notch off and on in Privacy & Security \u{203A} Input Monitoring.")
+        }
+        if CommandLine.arguments.contains("--update") {
+            checkForUpdates(manual: true, install: true)
+        } else if settings.checkForUpdates {
+            // First check a minute after start, then once a day.
+            updateTimer = Timer.scheduledTimer(withTimeInterval: 60, repeats: false) { [weak self] _ in
+                self?.checkForUpdates(manual: false)
+                self?.updateTimer = Timer.scheduledTimer(withTimeInterval: 24 * 60 * 60, repeats: true) { [weak self] _ in
+                    self?.checkForUpdates(manual: false)
+                }
+            }
+        }
+    }
+
+    // MARK: Updates
+
+    @objc func checkNow() { checkForUpdates(manual: true) }
+
+    private func checkForUpdates(manual: Bool, install: Bool = false) {
+        Updater.latest { [weak self] latest in
+            guard let self = self else { return }
+            if Updater.isNewer(latest), let latest = latest {
+                self.updateVersion = latest
+                if !self.updating {
+                    self.updateItem.title = "Update to Notch \(latest)"
+                    self.updateItem.isHidden = false
+                }
+                self.showUpdateDot(true)
+                if install { self.installUpdate(); return }
+                if manual {
+                    if self.ask("Notch \(latest) is available", "You have \(Updater.current). Notch restarts in a few seconds.",
+                                ok: "Update Now", cancel: "Later") { self.installUpdate() }
+                } else if UserDefaults.standard.string(forKey: "notifiedVersion") != latest {
+                    // Tell people once per version; the menu item and dot stay until they update.
+                    UserDefaults.standard.set(latest, forKey: "notifiedVersion")
+                    self.notify("Notch \(latest) is available", "Click to update. Notch restarts in a few seconds.", update: true)
+                }
+            } else if manual {
+                if latest == nil {
+                    _ = self.ask("Couldn't check for updates", "Notch couldn't reach GitHub. Check your connection and try again.", ok: "OK")
+                } else {
+                    _ = self.ask("Notch is up to date", "You have the newest version, \(Updater.current).", ok: "OK")
+                }
+            }
+        }
+    }
+
+    @objc func installUpdate() {
+        guard let version = updateVersion, !updating else { return }
+        updating = true
+        updateItem.title = "Updating to \(version)\u{2026}"
+        updateItem.action = nil // shows it as disabled while it works
+        watcher.stop()
+        Updater.install(version) { [weak self] reason in
+            guard let self = self else { return }
+            NSLog("Notch: update failed: \(reason)")
+            self.updating = false
+            self.watcher.start()
+            self.updateItem.title = "Update to Notch \(version)"
+            self.updateItem.action = #selector(self.installUpdate)
+            _ = self.ask("Couldn't update Notch", "\(reason)\n\nThe download page will open so you can update it yourself.", ok: "OK")
+            NSWorkspace.shared.open(URL(string: Updater.repo + "/releases/latest")!)
+        }
+    }
+
+    /// A small orange dot beside the menu bar icon while an update is waiting.
+    private func showUpdateDot(_ on: Bool) {
+        guard let button = statusItem.button else { return }
+        statusItem.length = on ? NSStatusItem.variableLength : NSStatusItem.squareLength
+        button.imagePosition = on ? .imageLeading : .imageOnly
+        button.attributedTitle = on
+            ? NSAttributedString(string: "\u{2022}", attributes: [.foregroundColor: settings.accent,
+                                                                  .font: NSFont.systemFont(ofSize: 14, weight: .bold)])
+            : NSAttributedString(string: "")
+    }
+
+    private func ask(_ title: String, _ text: String, ok: String, cancel: String? = nil) -> Bool {
+        NSApp.activate(ignoringOtherApps: true)
+        let alert = NSAlert()
+        alert.messageText = title
+        alert.informativeText = text
+        alert.addButton(withTitle: ok)
+        if let cancel = cancel { alert.addButton(withTitle: cancel) }
+        return alert.runModal() == .alertFirstButtonReturn
+    }
+
+    private func notify(_ title: String, _ body: String, update: Bool = false) {
+        let center = UNUserNotificationCenter.current()
+        center.requestAuthorization(options: [.alert]) { granted, _ in
+            guard granted else { return }
+            let content = UNMutableNotificationContent()
+            content.title = title
+            content.body = body
+            if update { content.userInfo = ["update": true] }
+            center.add(UNNotificationRequest(identifier: UUID().uuidString, content: content, trigger: nil))
+        }
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, didReceive response: UNNotificationResponse,
+                                withCompletionHandler completionHandler: @escaping () -> Void) {
+        let isUpdate = response.notification.request.content.userInfo["update"] != nil
+        DispatchQueue.main.async { [weak self] in if isUpdate { self?.installUpdate() } }
+        completionHandler()
+    }
+
+    func userNotificationCenter(_ center: UNUserNotificationCenter, willPresent notification: UNNotification,
+                                withCompletionHandler completionHandler: @escaping (UNNotificationPresentationOptions) -> Void) {
+        completionHandler([.banner])
     }
 
     private func buildWindow() {
@@ -597,6 +800,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         statusItem.button?.toolTip = "Notch"
 
         let menu = NSMenu()
+        updateItem = item("Update", #selector(installUpdate))
+        updateItem.isHidden = true
+        menu.addItem(updateItem)
         statusLine = NSMenuItem(title: "Watching for AI agents", action: nil, keyEquivalent: "")
         statusLine.isEnabled = false
         menu.addItem(statusLine)
@@ -610,7 +816,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         loginItem.state = SMAppService.mainApp.status == .enabled ? .on : .off
         menu.addItem(loginItem)
         menu.addItem(.separator())
-        menu.addItem(item("About Notch", #selector(about)))
+        menu.addItem(item("Check for Updates\u{2026}", #selector(checkNow)))
+        menu.addItem(item("About Notch \(Updater.current)", #selector(about)))
         menu.addItem(item("Quit Notch", #selector(quit), key: "q"))
         statusItem.menu = menu
     }
